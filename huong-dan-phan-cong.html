@@ -97,6 +97,7 @@
     <section id="commonsense" class="panel">
       <h2>Người 1 · Suy luận ngôn ngữ</h2>
       <p>Nhánh <a href="https://github.com/PhonnPham/DoRA/tree/team/01-commonsense"><code>team/01-commonsense</code></a>. Tái lập §5.1, §5.5, §5.6, Hình 3, phần LLaMA của Bảng 7, Bảng 8, A.4 và A.8.</p>
+      <p><a href="https://github.com/PhonnPham/DoRA/blob/team/01-commonsense/workflows/01-commonsense.md">Quy trình chạy và bàn giao của người 1</a></p>
       <div class="grid">
         <article class="card">
           <h3>Thiết lập</h3>
@@ -116,6 +117,7 @@
     <section id="multimodal" class="panel">
       <h2>Người 2 · Hiểu ảnh, video và chỉ dẫn thị giác</h2>
       <p>Nhánh <a href="https://github.com/PhonnPham/DoRA/tree/team/02-multimodal"><code>team/02-multimodal</code></a>. Tái lập §3, kiểm chứng §4 trên VL-BART, §5.2–5.3, A.1, phần VL-BART của A.2, cấu hình Bảng 9–10 và bảng chi tiết A.5.</p>
+      <p><a href="https://github.com/PhonnPham/DoRA/blob/team/02-multimodal/workflows/02-multimodal.md">Quy trình chạy và bàn giao của người 2</a></p>
       <div class="grid">
         <article class="card">
           <h3>Thiết lập</h3>
@@ -135,6 +137,7 @@
     <section id="extensions" class="panel">
       <h2>Người 3 · Điều chỉnh chỉ dẫn, lượng tử hóa và sinh ảnh</h2>
       <p>Nhánh <a href="https://github.com/PhonnPham/DoRA/tree/team/03-extensions"><code>team/03-extensions</code></a>. Tái lập §5.4, §6.1–6.2, cấu hình Bảng 11, A.6–A.7 và A.9.</p>
+      <p><a href="https://github.com/PhonnPham/DoRA/blob/team/03-extensions/workflows/03-extensions.md">Quy trình chạy và bàn giao của người 3</a></p>
       <div class="grid">
         <article class="card">
           <h3>Thiết lập</h3>
@@ -173,6 +176,7 @@ git add experiments/commonsense
 git commit -m "experiment: record DoRA commonsense run"
 git push origin team/01-commonsense</code></pre>
       <p>Nếu branch mới đã có trên máy, dùng <code>git switch team/01-commonsense</code>. Nếu máy từng theo dõi branch cũ, chạy <code>git fetch --prune origin</code> và kiểm tra commit cục bộ trước khi chuyển sang tên mới. Ánh xạ cũ → mới lần lượt là <code>01-data</code> → <code>01-commonsense</code>, <code>02-dora-train</code> → <code>02-multimodal</code> và <code>03-evaluation</code> → <code>03-extensions</code>, đều có tiền tố <code>team/</code>.</p>
+      <p>Mỗi file quy trình trong <code>workflows/</code> có commit riêng trên nhánh của người phụ trách. Khi tích hợp mã lên <code>main</code>, mở PR từ nhánh tích hợp chỉ gồm các commit cần gộp để giữ file quy trình ở nhánh riêng. <code>.gitignore</code> giúp tránh thêm nhầm tệp chưa được Git theo dõi.</p>
       <p>Mỗi người bàn giao bảng kết quả, ghi chú sai khác, đoạn Methods/Results và phần demo của nhánh. Nhóm ghép báo cáo theo câu hỏi thực nghiệm, rồi đối chiếu số liệu với log trước khi in và nộp.</p>
     </section>
   </main>
