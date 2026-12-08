@@ -80,139 +80,100 @@
 <body>
   <header>
     <div class="wrap">
-      <h1>Phân công nhóm tái lập DoRA</h1>
-      <p class="lead">Ba người cùng tái lập một kết quả DoRA. Mỗi người phụ trách một phần từ chuẩn bị đến bàn giao, với một branch riêng để commit.</p>
-      <p class="date">Hạn nộp <time datetime="2026-12-13T20:00:00+07:00">20:00 Chủ nhật, 13/12/2026</time> · giờ Việt Nam</p>
+      <h1>Ba nhánh tái lập DoRA</h1>
+      <p class="lead">Mỗi người phụ trách trọn một nhóm thí nghiệm, từ chuẩn bị dữ liệu và mô hình đến chạy, chấm và đối chiếu. Phạm vi bao phủ các thực nghiệm chính, phân tích bổ sung và hai ứng dụng mở rộng trong DoRA v6.</p>
+      <p class="date">Hạn nộp <time datetime="2026-12-13T20:00:00+07:00">20:00 ngày 13/12/2026</time> · giờ Việt Nam</p>
       <nav aria-label="Mục lục">
-        <a href="#roles">Người phụ trách</a>
-        <a href="#setup">Mốc 1</a>
-        <a href="#pilot">Mốc 2</a>
-        <a href="#final-run">Mốc 3</a>
-        <a href="#git">Commit và bàn giao</a>
+        <a href="#commonsense">Suy luận ngôn ngữ</a>
+        <a href="#multimodal">Hiểu ảnh và video</a>
+        <a href="#extensions">Các mở rộng</a>
+        <a href="#coverage">Độ bao phủ</a>
+        <a href="#git">Hợp nhất và bàn giao</a>
       </nav>
     </div>
   </header>
 
   <main class="wrap">
-    <section id="roles">
-      <h2>Người phụ trách và branch</h2>
+    <section id="commonsense" class="panel">
+      <h2>Người 1 · Suy luận ngôn ngữ</h2>
+      <p>Nhánh <a href="https://github.com/PhonnPham/DoRA/tree/team/01-commonsense"><code>team/01-commonsense</code></a>. Tái lập §5.1, §5.5, §5.6, Hình 3, phần LLaMA của Bảng 7, Bảng 8, A.4 và A.8.</p>
       <div class="grid">
         <article class="card">
-          <h3>Người 1 · Dữ liệu</h3>
-          <p>Chuẩn bị dữ liệu gốc, các tập train/dev/test và tài liệu để tái tạo dữ liệu.</p>
-          <p><a href="https://github.com/PhonnPham/DoRA/tree/team/01-data"><code>team/01-data</code></a></p>
+          <h3>Thiết lập</h3>
+          <p>Ghim LLaMA-7B/13B, LLaMA2-7B, LLaMA3-8B, tokenizer, dữ liệu <code>commonsense_170k</code> và test của cả tám benchmark. Chuẩn bị DoRA, DoRA† và đối chứng theo nguồn Bảng 1. Lấy LLaMA2-7B rank 32 làm lượt tích hợp đầu tiên.</p>
         </article>
         <article class="card">
-          <h3>Người 2 · Mô hình và huấn luyện</h3>
-          <p>Tự triển khai adapter DoRA, kiểm chứng và chạy huấn luyện trên LLaMA2-7B.</p>
-          <p><a href="https://github.com/PhonnPham/DoRA/tree/team/02-dora-train"><code>team/02-dora-train</code></a></p>
+          <h3>Huấn luyện và chấm</h3>
+          <p>Chạy các cấu hình Bảng 1, giữ cùng prompt và giao thức chấm. Với LLaMA-7B, quét rank 4/8/16/32/64 cho Bảng 15. Chạy hai kiểu chọn mô-đun trên LLaMA-7B/13B cho Bảng 6 và đo tác động tách gradient qua norm cho Bảng 7.</p>
         </article>
         <article class="card">
-          <h3>Người 3 · Đánh giá và kết quả</h3>
-          <p>Viết bộ chấm BoolQ, tổng hợp số liệu và đối chiếu kết quả của nhóm với bài gốc.</p>
-          <p><a href="https://github.com/PhonnPham/DoRA/tree/team/03-evaluation"><code>team/03-evaluation</code></a></p>
+          <h3>Đầu ra</h3>
+          <p>Accuracy từng benchmark và điểm trung bình, bảng tham số, log VRAM và Hình 3/5/8. Phiên bản có dữ liệu, lệnh chạy, tham số và kết quả theo run trong <code>experiments/commonsense/</code>.</p>
         </article>
       </div>
-      <p>Điền tên và GitHub ID vào README khi nhóm chốt người phụ trách. Mỗi thành viên cần quyền ghi vào repo riêng tư để push lên branch của mình.</p>
-      <p><strong>Đích chung.</strong> DoRA rank 32, LLaMA2-7B, dữ liệu train hỗn hợp tám tác vụ và bộ test BoolQ gốc 3.270 mẫu. Accuracy tham chiếu là 71,8%. Khi thiếu VRAM, người 2 thử giảm micro-batch và giữ batch hiệu dụng trước. Nếu phải giảm số mẫu train hoặc đổi sang TinyLlama, người 2 ghi căn cứ về tài nguyên, người 1 cập nhật manifest khi dữ liệu thay đổi, người 3 giữ cách chấm và nêu giới hạn trong báo cáo. <a href="https://arxiv.org/html/2402.09353v6#S5.SS1">DoRA §5.1 và Bảng 1</a> · <a href="https://arxiv.org/html/2402.09353v6#A1.SS3">Bảng 8</a></p>
     </section>
 
-    <section id="setup">
-      <p class="date">08/12/2026</p>
-      <h2>Mốc 1 · Chốt cấu hình và dữ liệu</h2>
+    <section id="multimodal" class="panel">
+      <h2>Người 2 · Hiểu ảnh, video và chỉ dẫn thị giác</h2>
+      <p>Nhánh <a href="https://github.com/PhonnPham/DoRA/tree/team/02-multimodal"><code>team/02-multimodal</code></a>. Tái lập §3, kiểm chứng §4 trên VL-BART, §5.2–5.3, A.1, phần VL-BART của A.2, cấu hình Bảng 9–10 và bảng chi tiết A.5.</p>
       <div class="grid">
         <article class="card">
-          <h3>1 · Dữ liệu gốc</h3>
-          <p>Kiểm tra <code>commonsense_170k.json</code>, file test BoolQ và các trường gốc. Lập quy tắc ID ổn định, chia 120 mẫu dev từ tập train bằng seed 42 và giữ test riêng.</p>
-          <p><strong>Bàn giao</strong> nguồn ghim phiên bản, số mẫu, checksum và schema dự kiến trong <code>data/manifest.json</code>.</p>
-          <p><code>data: pin DoRA training and BoolQ sources</code></p>
+          <h3>Thiết lập</h3>
+          <p>Ghim VL-BART và đặc trưng ảnh/video theo pipeline tham chiếu. Chuẩn bị VQA v2, GQA, NLVR², COCO Caption, TVQA, How2QA, TVC và YC2C. Ghim LLaVA-1.5-7B, dữ liệu chỉ dẫn thị giác và bảy bộ chấm Bảng 12.</p>
         </article>
         <article class="card">
-          <h3>2 · Checkpoint và cấu hình</h3>
-          <p>Kiểm tra quyền tải LLaMA2-7B base, nạp model và tokenizer trên máy sẽ chạy. Ghim phiên bản thư viện, rank 32, α = 64, dropout 0,05, danh sách lớp đích và siêu tham số theo Bảng 8.</p>
-          <p><strong>Bàn giao</strong> cấu hình <code>configs/dora_llama2_boolq.yaml</code> và kết quả kiểm tra thiết bị.</p>
-          <p><code>chore: pin DoRA model and training config</code></p>
+          <h3>Huấn luyện và chấm</h3>
+          <p>Chạy VL-BART theo hai thiết lập đa nhiệm ảnh và video. Thu ba checkpoint trung gian và checkpoint cuối của FT, LoRA, DoRA để đo ΔM và ΔD ở lớp Q/V. Đo bộ nhớ với và không detach. Tinh chỉnh LLaVA rồi chấm đủ bảy benchmark.</p>
         </article>
         <article class="card">
-          <h3>3 · Giao thức chấm</h3>
-          <p>Đối chiếu script gốc để chốt prompt, beam search 4 nhánh, tối đa 32 token mới và cách lấy nhãn <code>true|false</code>. Soạn ca thử có đáp án hợp lệ và sai định dạng.</p>
-          <p><strong>Bàn giao</strong> <code>docs/evaluation-protocol.md</code> với định dạng dự đoán theo ID và công thức accuracy.</p>
-          <p><code>docs: specify the original BoolQ scoring protocol</code></p>
+          <h3>Đầu ra</h3>
+          <p>Bảng 2–4, phần VL-BART của Bảng 7, Bảng 12 và đồ thị Hình 2/7. Lưu metric gốc của từng task, tệp dự đoán và chỉ dẫn tái tạo trong <code>experiments/multimodal/</code>.</p>
         </article>
       </div>
-      <p class="handoff"><strong>Kết thúc mốc</strong> khi cả nhóm thống nhất schema train/dev/test, đường dẫn trong cấu hình và quy trình chấm. Người 1 cung cấp vài mẫu dev BoolQ hoặc mẫu tổng hợp để người 2 và 3 làm việc song song.</p>
     </section>
 
-    <section id="pilot">
-      <p class="date">09–10/12/2026</p>
-      <h2>Mốc 2 · Triển khai và chạy thử</h2>
+    <section id="extensions" class="panel">
+      <h2>Người 3 · Điều chỉnh chỉ dẫn, lượng tử hóa và sinh ảnh</h2>
+      <p>Nhánh <a href="https://github.com/PhonnPham/DoRA/tree/team/03-extensions"><code>team/03-extensions</code></a>. Tái lập §5.4, §6.1–6.2, cấu hình Bảng 11, A.6–A.7 và A.9.</p>
       <div class="grid">
         <article class="card">
-          <h3>1 · Chuẩn bị dữ liệu</h3>
-          <p>Viết <code>prepare_data.py</code> để tải nguồn đã ghim, kiểm tra schema, tạo các split và thống kê trùng lặp. Lưu ID và danh sách mẫu bất biến cho mỗi cấu hình.</p>
-          <p><strong>Bàn giao</strong> đường dẫn train/dev/test đã xử lý, manifest và lệnh tái tạo để người 2 và 3 dùng lại.</p>
-          <p><code>feat: prepare reproducible DoRA data splits</code></p>
+          <h3>Thiết lập</h3>
+          <p>Ghim cleaned Alpaca, MT-Bench và phiên bản bộ chấm GPT-4. Ghim Orca-Math, pipeline QDoRA/FSDP và phân tách đánh giá. Chuẩn bị SDXL DreamBooth, 3D Icon và bộ LEGO, cùng bộ prompt và seed.</p>
         </article>
         <article class="card">
-          <h3>2 · DoRA và huấn luyện thử</h3>
-          <p>Viết <code>src/dora.py</code> và <code>train.py</code>. Kiểm tra đầu ra lúc khởi tạo, gradient của adapter, độ ổn định của trọng số gốc và khả năng lưu/nạp. Chạy pilot để đo VRAM và thời gian mỗi bước.</p>
-          <p><strong>Bàn giao</strong> một adapter từ pilot, cấu hình đã dùng và log huấn luyện cho người 3.</p>
-          <p><code>feat: implement and verify DoRA training</code></p>
+          <h3>Huấn luyện và chấm</h3>
+          <p>Chạy LoRA, DoRA, VeRA, DVoRA trên hai model LLaMA và bốn cỡ mẫu. Tiếp theo tái lập QDoRA/QLoRA/FT và các mốc tham chiếu tương ứng trên Orca-Math. Chạy SDXL DoRA và LoRA cùng siêu tham số, prompt và seed để so ảnh.</p>
         </article>
         <article class="card">
-          <h3>3 · Chấm thử trên dev</h3>
-          <p>Viết <code>evaluate.py</code>, kiểm tra quy tắc lấy nhãn và đếm sai định dạng. Chấm adapter pilot trên mẫu dev BoolQ, đo thời gian mỗi mẫu để dự trù thời gian chấm test.</p>
-          <p><strong>Bàn giao</strong> file dự đoán pilot theo ID, lệnh đánh giá và ước tính thời gian chấm toàn bộ test.</p>
-          <p><code>feat: score DoRA predictions on BoolQ</code></p>
+          <h3>Đầu ra</h3>
+          <p>Bảng 5, mẫu trả lời tương ứng Bảng 13/14, Hình 4/6/9 và lưới ảnh Hình 10/11. Ghi rõ nếu dùng judge khác, thiếu checkpoint hay phải hạ độ phân giải. Lưu cấu hình và kết quả trong <code>experiments/extensions/</code>.</p>
         </article>
       </div>
-      <p class="handoff"><strong>Kết thúc mốc</strong> bằng một lượt hoàn chỉnh từ dữ liệu đến chấm dev. Nhóm chốt checkpoint nền, số mẫu, batch hiệu dụng, lịch huấn luyện và cấu hình chấm trước khi dùng tập test.</p>
     </section>
 
-    <section id="final-run">
-      <p class="date">11–13/12/2026</p>
-      <h2>Mốc 3 · Chạy chính thức và hoàn thiện báo cáo</h2>
-      <div class="grid">
-        <article class="card">
-          <h3>1 · Chốt bộ dữ liệu tái lập</h3>
-          <p>Ghi số mẫu cuối, nguồn, revision, checksum và mọi thay đổi do tài nguyên. Kiểm tra lại lệnh chuẩn bị dữ liệu từ một bản clone sạch.</p>
-          <p><strong>Bàn giao</strong> manifest cuối và phần dữ liệu trong Methods. Khi demo, trình bày cách kiểm lại đúng các split.</p>
-          <p><code>docs: record final data splits and setup</code></p>
-        </article>
-        <article class="card">
-          <h3>2 · Chạy DoRA chính thức</h3>
-          <p>Huấn luyện DoRA rank 32 và chọn adapter theo dev loss. Nếu đã chốt ngân sách cho rank 16, chạy thêm DoRA† với cùng dữ liệu và cách đánh giá.</p>
-          <p><strong>Bàn giao</strong> adapter, SHA mã lúc chạy, cấu hình, seed, loss, thời gian, bộ nhớ đỉnh và số tham số học. Viết phần DoRA và cấu hình huấn luyện trong Methods.</p>
-          <p><code>experiment: record the DoRA training run</code></p>
-        </article>
-        <article class="card">
-          <h3>3 · Chấm test và đối chiếu bài gốc</h3>
-          <p>Chấm BoolQ với adapter đã chốt, xuất <code>results/summary.csv</code> và lưu dự đoán theo ID. So sánh accuracy cùng rank với Bảng 1 và giải thích chênh lệch dựa trên cấu hình, log và mẫu lỗi.</p>
-          <p><strong>Bàn giao</strong> Results, Discussion và phần demo kết quả. Đặt 1–2 số liệu LoRA giữa kỳ ở cuối Discussion, kèm benchmark tương ứng.</p>
-          <p><code>results: compare reproduced BoolQ accuracy with DoRA</code></p>
-        </article>
-      </div>
-      <p class="handoff"><strong>Kết thúc mốc</strong> khi ghép xong báo cáo IMRaD, mỗi người kiểm tra phần mình trên slide và tập demo. Chốt báo cáo, slide và file TXT chứa link GitHub trước giờ nộp.</p>
+    <section id="coverage" class="panel">
+      <h2>Độ bao phủ và thứ tự ưu tiên</h2>
+      <ul>
+        <li><strong>§4 và Hình 1.</strong> Người 1 giữ adapter PyTorch dùng chung trong <code>src/dora.py</code> và kiểm tra khởi tạo, gradient, lưu/nạp, hợp nhất trọng số. Người 2 và 3 dùng lại phần chung hoặc giữ lớp tích hợp riêng trong thư mục thí nghiệm của mình. Hình 1 là sơ đồ phương pháp.</li>
+        <li><strong>Thực nghiệm chính.</strong> Tái lập Bảng 1–6 theo ma trận mô hình, dữ liệu và biến thể ở trên. Bảng 8–11 là nguồn cấu hình. Bảng 7, 12 và 15 là các kết quả phải theo dõi riêng. Bảng 13–14 dùng để tái hiện kiểu phân tích định tính với câu hỏi MT-Bench tương ứng.</li>
+        <li><strong>Tiến độ đề xuất.</strong> Ngày 08–09/12 chốt manifest, checkpoint, metric và tài nguyên từng nhánh. Ngày 09–10/12 chạy pilot nhỏ cho mỗi họ thí nghiệm. Từ 11/12 chạy chính thức song song theo thời gian GPU, ưu tiên cấu hình gốc đã qua pilot. Chốt số chạy được trước khi hoàn thiện báo cáo.</li>
+        <li><strong>Tiêu chí ghi nhận.</strong> Với từng ô hoặc hình, ghi trạng thái, commit SHA, dữ liệu/model revision, seed, metric, thời gian, VRAM và nơi lưu đầu ra. Phân biệt lượt tự chạy, số trích dẫn từ bài và lượt điều chỉnh. Nếu thiếu tài nguyên hoặc dịch vụ cũ, lưu cấu hình thay thế và lý do trước khi chạy. Đánh dấu rõ ô chưa chạy.</li>
+      </ul>
+      <p>Phạm vi này đòi hỏi nhiều lượt train mô hình 7B/13B, bộ dữ liệu hình ảnh/video và bộ chấm bên ngoài. Pilot trên từng nhánh dùng để ước lượng số lượt có thể hoàn tất trước hạn. Tái lập toàn bộ là đích theo ma trận; tiến độ báo cáo dựa trên log thật. Các đối chứng LoRA, FT và VeRA trong các bảng lấy từ chính thiết kế DoRA v6. <a href="https://arxiv.org/abs/2402.09353v6">DoRA v6</a> · <a href="https://github.com/NVlabs/DoRA">Mã tham chiếu của tác giả</a></p>
     </section>
 
     <section id="git" class="panel">
-      <h2>Commit và bàn giao giữa các branch</h2>
-      <p>Mỗi branch đi cùng một người qua cả ba mốc. Khi phần việc đã kiểm tra xong, người phụ trách commit bằng danh tính GitHub của mình và mở pull request về <code>main</code>. Trong PR, ghi tệp bàn giao, lệnh đã chạy và kết quả kiểm tra.</p>
-      <p>Ví dụ dưới đây là luồng của người 1 trên máy mới. Người 2 và 3 dùng tên branch tương ứng. Với repo đã clone, chạy <code>git fetch origin</code> trước. Nếu đã có branch cục bộ, dùng <code>git switch team/01-data</code>.</p>
-      <pre><code>git clone https://github.com/PhonnPham/DoRA.git
-cd DoRA
-git switch --track origin/team/01-data
+      <h2>Commit và bàn giao</h2>
+      <p>Mỗi thành viên commit trên nhánh của mình bằng tài khoản có quyền ghi vào repo, rồi mở pull request về <code>main</code>. Sau khi gộp phần adapter dùng chung, đồng bộ <code>main</code> vào nhánh trước khi chạy chính thức. Kèm cấu hình, lệnh chạy và bằng chứng kiểm tra trong từng pull request.</p>
+      <pre><code>git fetch --prune origin
+git switch --track origin/team/01-commonsense
 
-# Sau khi hoàn thành và kiểm tra phần dữ liệu mốc 1
-git add data/manifest.json
-git diff --cached --stat
-git commit -m "data: pin DoRA training and BoolQ sources"
-git push origin team/01-data</code></pre>
-      <ol>
-        <li>Giữ branch sau khi merge PR để tiếp tục dùng ở mốc sau. Khi cần phần đã merge của người khác, commit công việc đang làm rồi chạy <code>git fetch origin</code> và <code>git merge origin/main</code> ngay trên branch của mình.</li>
-        <li>Ở mốc 1, ưu tiên merge schema dữ liệu và cấu hình chung sớm. Ở mốc 2, người 2 dùng manifest của người 1. Người 3 có thể viết và kiểm tra bộ chấm trên dữ liệu mẫu trước khi nhận adapter pilot.</li>
-        <li>Ở mốc 3, người 2 gửi người 3 đường dẫn adapter và SHA cấu hình. Người 3 ghi đúng run ID vào kết quả. Cả nhóm review chéo để đối chiếu README, manifest, log và bảng số liệu trước khi hợp nhất PR cuối.</li>
-      </ol>
+# Sau khi kiểm tra xong phần việc
+git add experiments/commonsense
+git commit -m "experiment: record DoRA commonsense run"
+git push origin team/01-commonsense</code></pre>
+      <p>Nếu branch mới đã có trên máy, dùng <code>git switch team/01-commonsense</code>. Nếu máy từng theo dõi branch cũ, chạy <code>git fetch --prune origin</code> và kiểm tra commit cục bộ trước khi chuyển sang tên mới. Ánh xạ cũ → mới lần lượt là <code>01-data</code> → <code>01-commonsense</code>, <code>02-dora-train</code> → <code>02-multimodal</code> và <code>03-evaluation</code> → <code>03-extensions</code>, đều có tiền tố <code>team/</code>.</p>
+      <p>Mỗi người bàn giao bảng kết quả, ghi chú sai khác, đoạn Methods/Results và phần demo của nhánh. Nhóm ghép báo cáo theo câu hỏi thực nghiệm, rồi đối chiếu số liệu với log trước khi in và nộp.</p>
     </section>
   </main>
 </body>
