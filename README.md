@@ -16,3 +16,15 @@ Nhóm sẽ tự triển khai DoRA và tái lập các nhóm thực nghiệm tron
 - `team/03-extensions` · DVoRA/MT-Bench, QDoRA/Orca-Math và SDXL DreamBooth.
 
 Xem [hướng dẫn phân công](huong-dan-phan-cong.html) để biết ma trận bảng, hình và phần bàn giao của từng nhánh. Hướng dẫn cài đặt và lệnh chạy sẽ được bổ sung cùng mã triển khai.
+
+## Adapter dùng chung
+
+`src/dora.py` cung cấp `DoRALinear` cho lớp `torch.nn.Linear`, gồm chế độ detach norm, chỉ học độ lớn (rank 0) và gộp trọng số để suy luận. Các nhánh dùng module này khi lớp nền là Linear PyTorch chuẩn. Phần lượng tử hóa, VeRA hoặc lớp tích chập thuộc pipeline riêng của nhánh tương ứng.
+
+```python
+from src.dora import DoRALinear
+
+attention.q_proj = DoRALinear(attention.q_proj, rank=32, alpha=64, dropout=0.05)
+```
+
+Chạy kiểm tra chung từ thư mục gốc bằng `python -m unittest discover -s tests` trong môi trường có PyTorch.
