@@ -1,0 +1,97 @@
+# LLaVA-1.5-7B Visual Instruction Tuning Config (DoRA v6 §5.3, Table 4, Table 10, Table 12)
+experiment_name: llava_1_5_7b
+paper_ref: "DoRA v6 §5.3, Table 4, Table 10, Table 12"
+
+model_name_or_path: lmsys/vicuna-7b-v1.5
+vision_tower: openai/clip-vit-large-patch14-336
+pretrain_mm_mlp_adapter: liuhaotian/llava-v1.5-mlp2x-336px-pretrain-vicuna-7b-v1.5
+official_dora_checkpoint: sliuau/DoRA-weights/llava-v1.5-7b-dora-release
+dataset: llava_v1_5_mix665k.json
+
+paper_config:
+  method: dora
+  rank: 128
+  alpha: 256
+  dropout: 0.05
+  detach_norm: true
+  target_modules: [q_proj, k_proj, v_proj, o_proj, up_proj, down_proj, gate_proj]
+  mm_projector_type: mlp2x_gelu
+  mm_projector_lr: 2.0e-5
+  optimizer: adamw
+  learning_rate: 2.0e-4
+  lr_scheduler: cosine
+  warmup_ratio: 0.03
+  weight_decay: 0.0
+  # Paper Table 10: batch size 16 per device / 128 global on 8 GPUs (4 x 4 accum per GPU in Dora_7b.sh)
+  per_device_batch_size: 4
+  gradient_accumulation_steps: 4
+  effective_batch_size: 16
+  epochs: 1
+  model_max_length: 2048
+  bf16: true
+  gradient_checkpointing: true
+  seed: 42
+
+colab_profiles:
+  a100_80gb:
+    per_device_batch_size: 4
+    gradient_accumulation_steps: 4
+    effective_batch_size: 16
+    bf16: true
+    bits: 16
+    gradient_checkpointing: true
+    notes: "Full bf16 DoRA training on single Colab A100 80GB (matches effective batch 16)"
+  a100_40gb:
+    per_device_batch_size: 2
+    gradient_accumulation_steps: 8
+    effective_batch_size: 16
+    bf16: true
+    bits: 16
+    gradient_checkpointing: true
+    notes: "Full bf16 DoRA training on single Colab A100 40GB via 2x8 grad accum"
+  l4_24gb:
+    per_device_batch_size: 1
+    gradient_accumulation_steps: 16
+    effective_batch_size: 16
+    bf16: true
+    bits: 4
+    gradient_checkpointing: true
+    notes: "4-bit QDoRA fallback for Colab L4 24GB (record as adjusted config in report)"
+  t4_15gb_eval_only:
+    per_device_batch_size: 1
+    bits: 4
+    fp16: true
+    notes: "Colab T4 15GB is suited for pilot & 4-bit inference/evaluation of released/trained weights"
+
+evaluation_benchmarks:
+  - key: vqav2
+    display_name: VQAv2
+    split: llava_vqav2_mscoco_test-dev2015
+    mode: online_server
+    server: EvalAI (challenge 830)
+  - key: gqa
+    display_name: GQA
+    split: llava_gqa_testdev_balanced
+    mode: local
+  - key: vizwiz
+    display_name: VizWiz
+    split: llava_test
+    mode: online_server
+    server: EvalAI (challenge 1911)
+  - key: sqa
+    display_name: ScienceQA
+    split: llava_test_CQM-A
+    mode: local
+  - key: vqat
+    display_name: TextVQA
+    split: llava_textvqa_val_v051_ocr
+    mode: local
+  - key: pope
+    display_name: POPE
+    split: llava_pope_test
+    mode: local
+  - key: mmbench
+    display_name: MMBench
+    split: mmbench_dev_20230712
+    mode: online_server
+    server: OpenCompass
