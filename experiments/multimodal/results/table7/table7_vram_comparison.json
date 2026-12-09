@@ -1,0 +1,41 @@
+{
+  "device": "cuda",
+  "dora_no_detach": {
+    "detach_norm": false,
+    "replaced_layers": 36,
+    "params": {
+      "total_params": 146525952,
+      "trainable_params": 7256064,
+      "trainable_pct": 4.9521
+    },
+    "batch_size": 32,
+    "seq_len": 64,
+    "steps": 3,
+    "peak_vram_gb": 3.4498,
+    "avg_step_ms": 467.86,
+    "final_loss": 11.7649
+  },
+  "dora_detach": {
+    "detach_norm": true,
+    "replaced_layers": 36,
+    "params": {
+      "total_params": 146525952,
+      "trainable_params": 7256064,
+      "trainable_pct": 4.9521
+    },
+    "batch_size": 32,
+    "seq_len": 64,
+    "steps": 3,
+    "peak_vram_gb": 3.3625,
+    "avg_step_ms": 171.99,
+    "final_loss": 11.7647
+  },
+  "vram_delta_pct": -2.53,
+  "paper_reference": {
+    "dora_no_detach_vram_gb": 23.4,
+    "dora_detach_vram_gb": 20.5,
+    "paper_vram_delta_pct": -12.4,
+    "paper_avg_no_detach": 77.3,
+    "paper_avg_detach": 77.4
+  }
+}
