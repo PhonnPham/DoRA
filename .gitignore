@@ -8,6 +8,7 @@ __pycache__/
 !.env.example
 /runs/
 /checkpoints/
+docs/
 
 # Reproduction guides live on their experiment branches.
 /workflows/01-commonsense.md
