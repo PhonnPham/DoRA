@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import sys
 from decimal import Decimal, InvalidOperation
@@ -94,6 +95,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--epochs", type=int, default=1)
     parser.add_argument("--batch_size", type=int, default=4)
     parser.add_argument("--grad_accum", type=int, default=4)
+    parser.add_argument("--eval_batch_size", type=int, default=8)
     parser.add_argument("--save_steps", type=int, default=50)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--drive_root", default=None)
@@ -109,6 +111,10 @@ def main() -> None:
     run_dir = resolve_run_dir("qdora_orcamath", run_name, args.drive_root)
     ckpt_root = run_dir / "checkpoints"
     final_dir = run_dir / "final_model"
+    preds_path = run_dir / "eval_predictions.jsonl"
+    if (run_dir / "metrics.json").exists() and len(load_done_ids(preds_path, id_key="id")) >= args.eval_size:
+        print(f"[skip] Completed run already exists at {run_dir}")
+        return
     atomic_write_json(run_dir / "config.json", {**vars(args), "run_dir": str(run_dir)})
 
     compute_dtype = torch.bfloat16 if (torch.cuda.is_available() and torch.cuda.is_bf16_supported()) else (
@@ -173,6 +179,8 @@ def main() -> None:
             lambda ex: tokenize_math_example(ex, tokenizer, args.max_length),
             remove_columns=train_raw.column_names,
         )
+        steps_per_epoch = max(1, math.ceil(len(train_tok) / (args.batch_size * args.grad_accum)))
+        total_steps = steps_per_epoch * args.epochs
         train_args = TrainingArguments(
             output_dir=str(ckpt_root),
             per_device_train_batch_size=args.batch_size,
@@ -180,7 +188,7 @@ def main() -> None:
             learning_rate=args.lr,
             num_train_epochs=args.epochs,
             lr_scheduler_type="cosine",
-            warmup_ratio=0.05,
+            warmup_steps=max(1, int(0.05 * total_steps)),
             bf16=(compute_dtype == torch.bfloat16),
             fp16=(compute_dtype == torch.float16),
             logging_steps=10,
@@ -205,17 +213,22 @@ def main() -> None:
         model.save_pretrained(str(final_dir))
         tokenizer.save_pretrained(str(final_dir))
 
-    # Crash-safe exact match evaluation saved line-by-line to Drive.
-    preds_path = run_dir / "eval_predictions.jsonl"
+    # Crash-safe batched exact match evaluation saved line-by-line to Drive.
     done_ids = load_done_ids(preds_path, id_key="id")
+    tokenizer.padding_side = "left"
+    model.config.use_cache = True
+    if hasattr(model, "gradient_checkpointing_disable"):
+        model.gradient_checkpointing_disable()
     model.eval()
     device = next(model.parameters()).device
 
-    for idx, example in enumerate(eval_ds):
-        if str(idx) in done_ids:
-            continue
-        prompt = PROMPT_TEMPLATE.format(question=example["question"].strip())
-        inputs = tokenizer(prompt, return_tensors="pt").to(device)
+    pending = [(idx, ex) for idx, ex in enumerate(eval_ds) if str(idx) not in done_ids]
+    completed = len(done_ids)
+    for start in range(0, len(pending), args.eval_batch_size):
+        chunk = pending[start : start + args.eval_batch_size]
+        prompts = [PROMPT_TEMPLATE.format(question=ex["question"].strip()) for _, ex in chunk]
+        inputs = tokenizer(prompts, return_tensors="pt", padding=True).to(device)
+        prompt_len = inputs["input_ids"].shape[1]
         with torch.no_grad():
             out = model.generate(
                 **inputs,
@@ -223,22 +236,23 @@ def main() -> None:
                 do_sample=False,
                 pad_token_id=tokenizer.pad_token_id,
             )
-        reply = tokenizer.decode(out[0, inputs["input_ids"].shape[1] :], skip_special_tokens=True)
-        gold = extract_number(example["answer"])
-        pred = extract_number(reply)
-        is_correct = (gold is not None) and (pred == gold)
-        append_jsonl_durable(
-            preds_path,
-            {
-                "id": idx,
-                "gold": gold,
-                "pred": pred,
-                "correct": is_correct,
-                "response": reply,
-            },
-        )
-        if (idx + 1) % 25 == 0 or (idx + 1) == len(eval_ds):
-            print(f"[eval] {idx + 1}/{len(eval_ds)} saved")
+        for row_i, (idx, ex) in enumerate(chunk):
+            reply = tokenizer.decode(out[row_i, prompt_len:], skip_special_tokens=True)
+            gold = extract_number(ex["answer"])
+            pred = extract_number(reply)
+            append_jsonl_durable(
+                preds_path,
+                {
+                    "id": idx,
+                    "gold": gold,
+                    "pred": pred,
+                    "correct": (gold is not None) and (pred == gold),
+                    "response": reply,
+                },
+            )
+        completed += len(chunk)
+        if completed % 40 < args.eval_batch_size or completed == len(eval_ds):
+            print(f"[eval] {completed}/{len(eval_ds)} saved")
 
     records = [json.loads(line) for line in preds_path.read_text(encoding="utf-8").splitlines() if line.strip()]
     correct = sum(1 for r in records if r.get("correct"))
