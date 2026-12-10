@@ -2,6 +2,7 @@
 
 import sys
 import unittest
+from copy import deepcopy
 from pathlib import Path
 
 import torch
@@ -67,8 +68,9 @@ class DVoRAAdapterTest(unittest.TestCase):
     def test_inject_and_checkpoint_roundtrip(self) -> None:
         torch.manual_seed(21)
         x = torch.randn(2, 6, dtype=torch.float64)
+        base_template = TinyMLP()
         for method, rank in (("lora", 2), ("dora", 2), ("vera", 8), ("dvora", 8)):
-            model = TinyMLP()
+            model = deepcopy(base_template)
             stats = inject_adapters(
                 model,
                 method,
@@ -85,7 +87,7 @@ class DVoRAAdapterTest(unittest.TestCase):
             expected = model.eval()(x)
             saved = extract_adapter_state_dict(model)
 
-            fresh = TinyMLP()
+            fresh = deepcopy(base_template)
             inject_adapters(fresh, method, rank=rank, target_modules=("q_proj", "up_proj"))
             load_adapter_state_dict(fresh, saved)
             torch.testing.assert_close(fresh.eval()(x), expected)

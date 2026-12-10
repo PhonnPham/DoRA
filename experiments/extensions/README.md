@@ -24,7 +24,8 @@ Thư mục này triển khai 3 họ thực nghiệm của nhánh `team/03-extens
 ```bash
 # 0. Cài thư viện và kiểm tra unit test
 pip install -q -r experiments/extensions/requirements.txt
-python3 -m unittest tests/test_dora.py experiments/extensions/test_common.py experiments/extensions/dvora_mtbench/test_dvora.py
+python3 -m unittest discover -s tests
+python3 -m unittest experiments/extensions/test_common.py experiments/extensions/dvora_mtbench/test_dvora.py
 
 # 1. SDXL DreamBooth (khuyên chạy trên L4 24GB)
 python3 experiments/extensions/sdxl_dreambooth/run_dreambooth.py \

@@ -61,6 +61,15 @@ def make_image_tensors(dataset_id: str, resolution: int) -> list[torch.Tensor]:
     return tensors
 
 
+def _load_sdxl_pipe(model_id: str, weight_dtype: torch.dtype) -> StableDiffusionXLPipeline:
+    if weight_dtype == torch.float16:
+        try:
+            return StableDiffusionXLPipeline.from_pretrained(model_id, torch_dtype=weight_dtype, variant="fp16")
+        except (ValueError, OSError):
+            pass
+    return StableDiffusionXLPipeline.from_pretrained(model_id, torch_dtype=weight_dtype)
+
+
 def encode_sdxl_prompt(pipe: StableDiffusionXLPipeline, prompt: str, device: torch.device):
     with torch.no_grad():
         prompt_embeds, _, pooled_prompt_embeds, _ = pipe.encode_prompt(
@@ -85,7 +94,7 @@ def train_one_method(method: str, args: argparse.Namespace) -> Path:
     weight_dtype = torch.float16 if torch.cuda.is_available() else torch.float32
 
     if not (final_dir / "adapter_config.json").exists():
-        pipe = StableDiffusionXLPipeline.from_pretrained(args.model_id, torch_dtype=weight_dtype)
+        pipe = _load_sdxl_pipe(args.model_id, weight_dtype)
         pipe.to(device)
         prompt_embeds, pooled_embeds = encode_sdxl_prompt(pipe, preset["instance_prompt"], device)
         vae: AutoencoderKL = pipe.vae
@@ -199,7 +208,7 @@ def train_one_method(method: str, args: argparse.Namespace) -> Path:
     samples_dir.mkdir(parents=True, exist_ok=True)
     missing_seeds = [s for s in args.eval_seeds if not (samples_dir / f"seed_{s}.png").exists()]
     if missing_seeds:
-        eval_pipe = StableDiffusionXLPipeline.from_pretrained(args.model_id, torch_dtype=weight_dtype)
+        eval_pipe = _load_sdxl_pipe(args.model_id, weight_dtype)
         eval_pipe.unet = PeftModel.from_pretrained(eval_pipe.unet, str(final_dir))
         eval_pipe.to(device)
         for seed in missing_seeds:
