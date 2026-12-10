@@ -80,9 +80,21 @@ def tokenize_math_example(example: dict, tokenizer, max_length: int) -> dict[str
     return {"input_ids": full_ids, "attention_mask": [1] * len(full_ids), "labels": labels}
 
 
+def build_five_shot_prefix(raw_ds, num_shots: int = 5) -> str:
+    blocks = []
+    for idx in range(min(num_shots, len(raw_ds))):
+        ex = raw_ds[idx]
+        gold_num = extract_number(ex["answer"])
+        ans = ex["answer"].strip()
+        if gold_num is not None and "####" not in ans:
+            ans = f"{ans}\n#### {gold_num}"
+        blocks.append(f"{PROMPT_TEMPLATE.format(question=ex['question'].strip())} {ans}")
+    return "\n\n".join(blocks) + "\n\n"
+
+
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Run Orca-Math Zero-shot / QLoRA / QDoRA / FT.")
-    parser.add_argument("--mode", choices=("zero_shot", "qlora", "qdora", "ft"), required=True)
+    parser = argparse.ArgumentParser(description="Run Orca-Math Zero-shot / Five-shot / QLoRA / QDoRA / FT.")
+    parser.add_argument("--mode", choices=("zero_shot", "five_shot", "qlora", "qdora", "ft"), required=True)
     parser.add_argument("--model_name", default="Qwen/Qwen2.5-3B")
     parser.add_argument("--dataset_name", default="microsoft/orca-math-word-problems-200k")
     parser.add_argument("--train_size", type=int, default=10000)
@@ -137,7 +149,7 @@ def main() -> None:
             bnb_4bit_compute_dtype=compute_dtype,
         )
 
-    if args.mode == "zero_shot":
+    if args.mode in ("zero_shot", "five_shot"):
         model = AutoModelForCausalLM.from_pretrained(
             args.model_name,
             torch_dtype=compute_dtype,
@@ -222,12 +234,13 @@ def main() -> None:
     model.eval()
     device = next(model.parameters()).device
 
+    few_shot_prefix = build_five_shot_prefix(train_raw, num_shots=5) if args.mode == "five_shot" else ""
     pending = [(idx, ex) for idx, ex in enumerate(eval_ds) if str(idx) not in done_ids]
     completed = len(done_ids)
     for start in range(0, len(pending), args.eval_batch_size):
         chunk = pending[start : start + args.eval_batch_size]
-        prompts = [PROMPT_TEMPLATE.format(question=ex["question"].strip()) for _, ex in chunk]
-        inputs = tokenizer(prompts, return_tensors="pt", padding=True).to(device)
+        prompts = [few_shot_prefix + PROMPT_TEMPLATE.format(question=ex["question"].strip()) for _, ex in chunk]
+        inputs = tokenizer(prompts, return_tensors="pt", padding=True, truncation=True, max_length=2048).to(device)
         prompt_len = inputs["input_ids"].shape[1]
         with torch.no_grad():
             out = model.generate(
