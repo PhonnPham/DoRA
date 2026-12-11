@@ -2,6 +2,7 @@
 
 import argparse
 import csv
+from decimal import Decimal, ROUND_HALF_UP
 import json
 from pathlib import Path
 from statistics import mean
@@ -9,13 +10,21 @@ from statistics import mean
 from .cases import INPUTS
 from .data import answer_from_response
 from .matrix import REFERENCE
-from .report_html import STYLE, figure, number, table
+from .report_html import STYLE, figure, table
 from .study import CONFIG, DEFAULT_STUDY, EXPERIMENTS, MODELS, TASKS
 
 
 DISPLAY_TASKS = {"boolq": "BoolQ", "piqa": "PIQA", "arc_c": "ARC-c", "hellaswag": "HellaSwag"}
 MODEL_LABELS = {"llama2-7b": "LLaMA2-7B", "llama3-8b": "LLaMA3-8B"}
 TASK_COLUMNS = ("boolq", "piqa", "hellaswag", "arc_c")
+
+
+def rounded(value):
+    return str(Decimal(str(value)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+
+
+def number(value):
+    return "—" if value is None else rounded(value).replace(".", ",")
 
 
 def verify_predictions(path, task, expected):
@@ -191,6 +200,9 @@ def main():
     args.output.mkdir(parents=True, exist_ok=False)
     csv_rows = [dict(row, training_seconds=("N/A" if row["status"] == "published" else row.get("training_seconds")))
                 for row in summary]
+    for row in csv_rows:
+        if "avg4" in row:
+            row["avg4"] = rounded(row["avg4"])
     csv_export(args.output / "comparison.csv", csv_rows, ("model", "method", "rank", "source", "status", "precision",
                "placement", "params_pct", *TASK_COLUMNS, "avg4", "delta_avg4_pp", "comparator", "trainable_params",
                "adapter_bytes", "evaluation_seconds", "training_seconds", "last_loss", "tokens_per_second",

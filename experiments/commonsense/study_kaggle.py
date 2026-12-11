@@ -1,0 +1,182 @@
+"""Build private Kaggle notebooks for the study without submitting a GPU run."""
+
+import argparse
+from base64 import b64encode
+from hashlib import sha256
+import json
+from pathlib import Path
+import re
+import subprocess
+
+from .prepare_data import REPO_ROOT
+from .study import MODELS, TASKS
+
+
+SOURCE_FILES = tuple(f"experiments/commonsense/{name}" for name in (
+    "cases.py", "data.py", "inputs.json", "matrix.py", "paper_reference.json", "prepare_data.py",
+    "report_html.py", "requirements.txt", "requirements-study.txt", "runtime.py", "study.py",
+    "study_config.json", "study_data.py", "study_eval.py", "study_model.py", "study_report.py", "study_train.py",
+))
+
+RUNNER = '''import base64
+import filecmp
+import io
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+from time import monotonic
+from zipfile import ZipFile
+
+
+started = monotonic()
+working = Path("/kaggle/working/study")
+working.mkdir(parents=True, exist_ok=True)
+workspace = Path("/kaggle/temp/dora-study")
+repository = workspace / "repository"
+repository.mkdir(parents=True, exist_ok=True)
+with ZipFile(io.BytesIO(base64.b64decode(SOURCE_ARCHIVE))) as archive:
+    archive.extractall(repository)
+os.environ.update(DORA_SOURCE_COMMIT=JOB["commit"], DORA_SOURCE_ARCHIVE_SHA256=JOB["archive_sha256"],
+                  USE_TF="0", USE_FLAX="0", TOKENIZERS_PARALLELISM="false")
+
+
+def run(module, *options):
+    command = [sys.executable, "-m", module, *map(str, options)]
+    subprocess.run(command, cwd=repository, check=True)
+
+
+def restore_input(handle):
+    owner, slug = handle.split("/")
+    root = Path("/kaggle/input")
+    candidates = [root / "notebooks" / owner / slug / "study", root / owner / slug / "study", root / slug / "study"]
+    mounted = [path for path in candidates if path.is_dir()]
+    if len(mounted) != 1:
+        raise RuntimeError(f"Expected one input study directory for {handle}")
+    for file in mounted[0].rglob("*"):
+        if not file.is_file() or file.name == ".lock" or file.name.endswith(".partial"):
+            continue
+        target = working / file.relative_to(mounted[0])
+        if target.exists():
+            if not filecmp.cmp(file, target, shallow=False):
+                raise RuntimeError(f"Conflicting input artifacts at {target.relative_to(working)}")
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(file, target)
+
+
+for handle in JOB["inputs"]:
+    restore_input(handle)
+(Path("/kaggle/working") / "dora-study-job.json").write_text(json.dumps(JOB, indent=2))
+action = JOB["action"]
+if action != "report":
+    if not os.environ.get("HF_TOKEN"):
+        from kaggle_secrets import UserSecretsClient
+        try:
+            os.environ["HF_TOKEN"] = UserSecretsClient().get_secret("HF_TOKEN")
+        except Exception:
+            raise RuntimeError("Attach the HF_TOKEN Kaggle Secret to this notebook") from None
+    subprocess.run(["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv"], check=True)
+    if action == "train" or JOB["placement"] == "single":
+        visible = os.environ.get("CUDA_VISIBLE_DEVICES", "0").split(",")
+        os.environ["CUDA_VISIBLE_DEVICES"] = visible[0]
+requirements = "requirements.txt" if action == "report" else "requirements-study.txt"
+run("pip", "install", "-r", f"experiments/commonsense/{requirements}")
+if action == "report":
+    run("experiments.commonsense.study_report", "--runs-dir", working, "--output", Path("/kaggle/working/report"))
+else:
+    data = workspace / "data"
+    sample = working / "data"
+    if action == "train":
+        run("experiments.commonsense.study_data", "--data-dir", data, "--output", sample)
+    else:
+        run("experiments.commonsense.prepare_data", "--data-dir", data)
+    remaining = int(JOB["budget_seconds"] - (monotonic() - started))
+    if remaining < 120:
+        raise RuntimeError("Setup consumed the study budget")
+    model = JOB["model"]
+    common = ["--model", model, "--data-dir", data, "--budget-seconds", remaining]
+    if action == "train":
+        output = working / "self_training" / model / ("pilot" if JOB["smoke"] else "train")
+        extra = ["--smoke-steps", JOB["smoke"]] if JOB["smoke"] else []
+        if JOB["resume"]:
+            extra.append("--resume")
+        run("experiments.commonsense.study_train", *common, "--sample-dir", sample, "--output", output, *extra)
+    else:
+        experiment = "self_training" if action == "self-eval" else "reproduction"
+        output = working / experiment / model / ("smoke" if JOB["smoke"] else "test")
+        extra = ["--training-run", working / "self_training" / model / "train"] if action == "self-eval" else []
+        if JOB["smoke"]:
+            extra.extend(["--smoke", JOB["smoke"]])
+        if JOB["tasks"]:
+            extra.extend(["--tasks", *JOB["tasks"]])
+        run("experiments.commonsense.study_eval", *common, "--experiment", experiment, "--output", output,
+            "--precision", JOB["precision"], "--placement", JOB["placement"], *extra)
+'''
+
+
+def bundle(args):
+    commit = subprocess.check_output(["git", "rev-parse", "--verify", f"{args.revision}^{{commit}}"],
+                                     cwd=REPO_ROOT, text=True).strip()
+    archive = subprocess.check_output(["git", "archive", "--format=zip", commit, *SOURCE_FILES], cwd=REPO_ROOT)
+    name = f"dora-study-{args.action}"
+    if args.model:
+        name += f"-{args.model}"
+    if args.smoke:
+        name += "-smoke"
+    if args.name_suffix:
+        name += f"-{args.name_suffix}"
+    settings = {"id": f"{args.owner}/{name}", "title": name.replace("-", " "), "code_file": "dora-study.py",
+                "language": "python", "kernel_type": "script", "is_private": True,
+                "enable_gpu": args.action != "report", "enable_internet": True, "dataset_sources": [],
+                "competition_sources": [], "kernel_sources": args.input_kernel, "model_sources": []}
+    job = {"commit": commit, "archive_sha256": sha256(archive).hexdigest(), "action": args.action,
+           "inputs": args.input_kernel, "model": args.model, "smoke": args.smoke, "tasks": args.tasks,
+           "resume": args.resume, "placement": args.placement, "budget_seconds": args.budget_seconds,
+           "precision": args.precision or {"train": "nf4", "self-eval": "nf4", "reproduction": "fp16"}.get(args.action)}
+    script = f"JOB = {job!r}\nSOURCE_ARCHIVE = {b64encode(archive).decode('ascii')!r}\n\n" + RUNNER
+    args.output.mkdir(parents=True, exist_ok=False)
+    (args.output / settings["code_file"]).write_text(script, encoding="utf-8")
+    (args.output / "kernel-metadata.json").write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
+    print(settings["id"], args.output)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--owner", required=True)
+    parser.add_argument("--action", choices=("reproduction", "train", "self-eval", "report"), required=True)
+    parser.add_argument("--model", choices=MODELS)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--revision", default="HEAD")
+    parser.add_argument("--name-suffix")
+    parser.add_argument("--input-kernel", action="append", default=[])
+    parser.add_argument("--smoke", type=int, choices=range(20, 51), metavar="20..50")
+    parser.add_argument("--resume", action="store_true")
+    parser.add_argument("--tasks", nargs="+", choices=TASKS)
+    parser.add_argument("--precision", choices=("fp16", "nf4"))
+    parser.add_argument("--placement", choices=("single", "balanced"), default="single")
+    parser.add_argument("--budget-seconds", type=int, default=36000)
+    args = parser.parse_args()
+    if not re.fullmatch(r"[a-z0-9_-]+", args.owner) or (args.name_suffix and not re.fullmatch(r"[a-z0-9-]+", args.name_suffix)):
+        parser.error("Use lowercase Kaggle slugs for --owner and --name-suffix")
+    if any(not re.fullmatch(r"[a-z0-9_-]+/[a-z0-9_-]+", name) for name in args.input_kernel):
+        parser.error("An input notebook must use owner/slug format")
+    if (args.action == "report") == bool(args.model):
+        parser.error("Provide a model for GPU actions only")
+    if args.resume and (not args.input_kernel or args.action != "train"):
+        parser.error("Training resume needs a restored input notebook")
+    if args.action == "self-eval" and not args.input_kernel:
+        parser.error("Self-training evaluation requires a training output notebook")
+    if args.tasks and args.action not in {"reproduction", "self-eval"}:
+        parser.error("Task selection is for evaluation only")
+    if args.action in {"train", "report"} and (args.precision or args.placement != "single"):
+        parser.error("Precision and placement overrides are for evaluation only")
+    if (args.smoke and args.action == "report") or args.budget_seconds <= 0:
+        parser.error("Provide a positive budget and use smoke mode for GPU actions only")
+    bundle(args)
+
+
+if __name__ == "__main__":
+    main()

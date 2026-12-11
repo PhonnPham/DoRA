@@ -138,15 +138,20 @@ def execute(args, output):
         if record["tasks"][task]["count"] == len(items[task]):
             export_predictions(output, task, chunks)
     if remaining:
+        env = record_environment(output)
+        previous_environment = record.get("environment")
+        if previous_environment and any(env[field] != previous_environment[field] for field in ("commit", "packages", "gpus")):
+            raise ValueError("Evaluation resume requires the same source, dependencies and GPU placement")
         base, tokenizer = load_base(args.model, args.precision, args.placement)
         if args.experiment == "reproduction":
             model = load_official_adapter(base, path, source)
         else:
             model = PeftModel.from_pretrained(base, path, is_trainable=False)
         adapter_count, total_count = logical_parameter_counts(model)
-        record.update(environment=record_environment(output), adapter_params=adapter_count, total_params=total_count,
+        record.update(environment=env, adapter_params=adapter_count, total_params=total_count,
                       rank=model.peft_config["default"].r, merged=args.precision == "fp16",
                       adapter_bytes=(path if path.is_file() else path / "adapter_model.safetensors").stat().st_size)
+        save_metrics()
         reset_memory_tracking()
         model.eval()
         if record["merged"]:

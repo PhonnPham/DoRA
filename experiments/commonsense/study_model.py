@@ -22,9 +22,12 @@ TARGETS = tuple(INPUTS["table8"]["target_modules"])
 
 
 def record_environment(output):
+    if not torch.cuda.is_available():
+        raise RuntimeError("This study requires a CUDA GPU")
     packages = {dist.metadata["Name"]: dist.version for dist in metadata.distributions() if dist.metadata["Name"]}
-    (output / "environment.txt").write_text("".join(f"{key}=={packages[key]}\n" for key in sorted(packages)),
-                                           encoding="utf-8")
+    freeze = output / "environment.txt"
+    if not freeze.exists():
+        freeze.write_text("".join(f"{key}=={packages[key]}\n" for key in sorted(packages)), encoding="utf-8")
     return {**environment(torch.device("cuda:0")), "packages": {key: packages.get(key) for key in
             ("torch", "transformers", "peft", "bitsandbytes", "accelerate", "huggingface-hub")},
             "gpus": [{"id": index, "name": torch.cuda.get_device_name(index),

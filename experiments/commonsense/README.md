@@ -60,3 +60,41 @@ gồm khoảng 313 bước. Dùng AdamW, LR 1e−4, lịch tuyến tính, warmup
 Lưu checkpoint mỗi 50 bước với adapter, optimizer, scheduler, scaler, RNG và trạng thái Trainer.
 Khi đặt `--budget-seconds`, trainer dừng ở ranh giới bước và lưu checkpoint để tiếp tục. Dùng cùng
 mã, GPU, bộ thư viện và manifest khi truyền `--resume`. Bộ chấm Experiment 2 dùng adapter của lượt đầy đủ.
+
+## Tổng hợp báo cáo
+
+```sh
+python -m experiments.commonsense.study_report --output runs/commonsense/study-report
+```
+
+`comparison.csv` đối chiếu số bài báo và số thực nghiệm. `benchmarks.csv` ghi từng bộ, tổng mẫu,
+lỗi parse và chênh lệch điểm phần trăm. Báo cáo HTML theo IMRaD nhúng biểu đồ accuracy, tỷ lệ tham số
+và thời gian đã đo. Mỗi cấu hình cần đủ 16.322 dự đoán theo ID trước khi được điền điểm. Trung bình
+được tính lại trên bốn bộ. Experiment 1 dùng mốc DoRA cùng rank. Experiment 2 dùng LoRA paper làm tham chiếu.
+
+## Chạy trên Kaggle
+
+Tạo notebook riêng tư từ một commit Git và chỉ đóng gói các file mã đã chọn. Ví dụ dưới đây tạo và
+lưu notebook smoke cho LLaMA2-7B. Gắn secret `HF_TOKEN` trên giao diện Kaggle trước khi chạy GPU.
+[Kaggle CLI và Secrets](https://github.com/Kaggle/kaggle-cli/blob/main/docs/kernels.md)
+
+```sh
+python -m experiments.commonsense.study_kaggle --owner <user> --action reproduction --model llama2-7b \
+  --smoke 20 --budget-seconds 3200 --output runs/commonsense/kaggle-reproduction-smoke
+kaggle kernels push -p runs/commonsense/kaggle-reproduction-smoke --no-run
+```
+
+- `reproduction` đánh giá adapter tác giả. Bỏ `--smoke` cho lượt đầy đủ của từng model. Khi cần hai GPU
+  cho FP16, truyền `--placement balanced` và chọn `NvidiaTeslaT4` cho phiên Kaggle.
+- `train` chạy QDoRA 5K hoặc một lượt pilot riêng khi có `--smoke 20`. Với phiên sau, truyền
+  `--resume --input-kernel <user>/<notebook-train-truoc> --revision <commit-cua-phien-truoc>`.
+- `self-eval` nhận output train qua `--input-kernel <user>/<notebook-train>` và chấm adapter đã hoàn tất.
+- `report` tổng hợp bằng CPU. Truyền `--input-kernel` nhiều lần để lấy output mới nhất cho từng model và experiment.
+
+Khi chấm qua nhiều phiên, chuyển output từ notebook trước bằng `--input-kernel` và giữ cùng
+`--action`, model, precision và placement. `--name-suffix` tạo slug mới cho phiên kế tiếp. Có thể
+chia lần chạy theo `--tasks boolq piqa arc_c` rồi `--tasks hellaswag`. Kết quả nằm dưới
+`/kaggle/working/study`. Lưu phiên hoàn tất bằng Save & Run All và dùng output của phiên đã lưu để tiếp tục.
+Dành thời gian cho thao tác lưu trước khi phiên kết thúc. Kiểm tra tốc độ từ lượt smoke và quota thực tế
+trước khi đặt ngân sách cho lượt đầy đủ. Chỉ lưu checkpoint, dữ liệu và dự đoán trong notebook riêng tư hoặc
+thư mục `runs/` cục bộ.
