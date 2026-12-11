@@ -86,7 +86,7 @@ def experiment_signature(record):
             evaluation["protocol"], run["environment"]["commit"], run["environment"]["device_name"])
 
 
-def write_report(output, records, pairs, paper, url):
+def write_report(output, records, pairs, paper, url, session_seconds=None):
     task_rows, overall = [], []
     first = records[COMPARISON_CASES[0]]
     for task, label in zip(TASKS, TASK_NAMES, strict=True):
@@ -115,6 +115,10 @@ def write_report(output, records, pairs, paper, url):
     run = first["run"]
     config = run["config"]
     model = config["model_spec"]
+    duration = (f"Phiên Kaggle kết thúc sau {number(session_seconds / 60)} phút theo log. "
+                if session_seconds is not None else "")
+    invalid_rank32 = sum(task["invalid"] for task in records[COMPARISON_CASES[0]]["test"]["tasks"].values())
+    invalid_rank16 = sum(task["invalid"] for task in records[COMPARISON_CASES[2]]["test"]["tasks"].values())
     output.joinpath("report.html").write_text(f"""<!doctype html>
 <html lang="vi">
 <meta charset="utf-8">
@@ -134,9 +138,10 @@ và {first['test']['protocol']['limit_per_task']} mẫu test cố định mỗi 
 qua micro-batch {config['micro_batch_size']}, FP16, LR {config['learning_rate']:.0e} và warmup {run['warmup_steps_used']} bước.
 Seed chia và chọn mẫu là {config['seed']}. Mỗi lượt sử dụng beam search 4 nhánh, tối đa 32 token mới và cùng parser.</p>
 <p>Bài báo dùng đủ dữ liệu và ba epoch. Thí nghiệm này rút gọn dữ liệu, số bước và đặt chung LR để kiểm soát
-hai phép đối chiếu. Alpha bằng hai lần rank, giữ cùng tỷ lệ scale adapter.</p></section>
+hai phép đối chiếu. Script tái lập đặt 2e−4 cho DoRA rank 16 và 3e−4 cho LoRA rank 32 theo các lượt chuẩn.
+Alpha bằng hai lần rank, giữ cùng tỷ lệ scale adapter.</p></section>
 <section><h2>3. Kết quả</h2>
-<p>Số bài báo là mốc trên bộ test đầy đủ. Phút đo dưới đây gồm thời gian train và chấm, tính từ log của từng case.</p>
+<p>{duration}Số bài báo là mốc trên bộ test đầy đủ. Phút đo dưới đây gồm thời gian train và chấm, tính từ log của từng case.</p>
 {table(['Cấu hình', 'Đúng', 'Accuracy nhóm (%)', 'Bảng 15 (%)', 'Sai định dạng', 'Bước có cập nhật', 'Tham số học', 'Dev loss', 'VRAM (GiB)', 'Phút'], overall)}
 <h3>Kết quả từng bộ</h3>
 {table(['Bộ dữ liệu', *(LABELS[case] for case in COMPARISON_CASES)], task_rows)}
@@ -147,8 +152,9 @@ hai phép đối chiếu. Alpha bằng hai lần rank, giữ cùng tỷ lệ sca
 <ul>{conclusions}</ul>
 <p>Khoảng tin cậy dùng 5.000 lượt bootstrap ghép cặp, lấy mẫu riêng trong từng benchmark. Chỉ số này phản ánh
 độ bất định do mẫu test. Một seed và số bước nhỏ giới hạn khả năng suy rộng sang toàn bộ bài báo.</p>
-<p>Các lỗi định dạng được tính sai như giao thức gốc. Đối chiếu tỷ lệ lỗi cùng accuracy giúp tách phần nào
-ảnh hưởng của việc sinh đúng nhãn khỏi chất lượng dự đoán đáp án. <a href="{escape(url)}">Notebook Kaggle</a></p>
+<p>Các lỗi định dạng được tính sai như giao thức gốc. DoRA rank 16 có {invalid_rank16} phản hồi sai định dạng,
+DoRA rank 32 có {invalid_rank32}. Chênh lệch này cần được xét cùng độ đúng của đáp án và tỷ lệ sinh đúng nhãn
+trước khi diễn giải kết quả theo rank. <a href="{escape(url)}">Notebook Kaggle</a></p>
 </section>
 </main></body></html>
 """, encoding="utf-8")
@@ -170,10 +176,12 @@ def main():
     left = COMPARISON_CASES[0]
     pairs = [{"left": left, "right": right, "paper_delta_pp": paper[left] - paper[right],
               **paired_difference(results[left][1], results[right][1])} for right in COMPARISON_CASES[1:]]
+    logs = list(args.runs_dir.glob("*.log"))
+    session_seconds = max((event["time"] for event in read_json(logs[0])), default=None) if len(logs) == 1 else None
 
     args.output.mkdir(parents=True, exist_ok=False)
-    write_report(args.output, records, pairs, paper, args.notebook_url)
-    summary = {"notebook_url": args.notebook_url, "results": records,
+    write_report(args.output, records, pairs, paper, args.notebook_url, session_seconds)
+    summary = {"notebook_url": args.notebook_url, "session_seconds": session_seconds, "results": records,
                "paired_comparisons": pairs, "paper_table15_average": paper}
     (args.output / "summary.json").write_text(json.dumps(summary, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     with (args.output / "predictions.jsonl").open("w", encoding="utf-8") as output:

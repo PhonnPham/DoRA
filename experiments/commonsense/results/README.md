@@ -84,3 +84,24 @@ nên báo cáo Bảng 1 giữ trạng thái `adjusted_comparison`.
 - [Cấu hình, log, số điểm và phép đo ΔM/ΔD](kaggle-llama7-extended.json)
 - [Dự đoán theo ID](kaggle-llama7-extended-predictions.jsonl)
 - [Notebook Kaggle](https://www.kaggle.com/code/vnphnphm/dora-table1-llama-7b-dora-r32-extended)
+
+## So sánh ba cấu hình LLaMA-7B
+
+Phiên Kaggle dùng hai Tesla T4 và hoàn tất sau 30,33 phút theo log. Mỗi cấu hình có cùng 320 mẫu train,
+24 mẫu dev và 160 câu test đã ghim. Cả ba có 19 bước cập nhật với LR dương và một bước warmup LR bằng 0.
+
+| Cấu hình | Đúng / 160 | Accuracy | Bảng 15 | Sai định dạng | Train và chấm |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| DoRA rank 32 | 55 | 34,38% | 78,4% | 4 | 12,71 phút |
+| LoRA rank 32 | 54 | 33,75% | 74,7% | 6 | 9,35 phút |
+| DoRA rank 16 | 46 | 28,75% | 77,5% | 26 | 14,35 phút |
+
+Ở rank 32 có hai câu chỉ DoRA đúng và một câu chỉ LoRA đúng. Chênh lệch ghép cặp là 0,625 điểm phần trăm,
+với khoảng tin cậy bootstrap 95% từ −1,25 đến 2,50. Tăng rank DoRA từ 16 lên 32 cho chênh lệch 5,625
+điểm phần trăm, với khoảng từ −3,125 đến 14,375. Hai khoảng đều chứa 0. DoRA rank 16 học 28,93 triệu
+tham số và dùng peak 13,31 GiB. DoRA rank 32 học 56,98 triệu tham số và dùng peak 13,81 GiB.
+
+- [Báo cáo HTML theo IMRaD](paired/report.html)
+- [Cấu hình, log và kết quả](paired/summary.json)
+- [480 dự đoán theo ID](paired/predictions.jsonl)
+- [Notebook Kaggle](https://www.kaggle.com/code/vnphnphm/dora-llama-7b-paired-comparison)
