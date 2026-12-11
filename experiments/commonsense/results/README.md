@@ -25,3 +25,14 @@ Các lượt trên kiểm tra toàn tuyến huấn luyện, chọn adapter theo 
 | Hình 3 và 8 | Độ lớn và hướng Q/K/V theo tầng từ trọng số đã gộp | Chưa chạy |
 
 Lệnh chạy LLaMA2-7B rank 32 đã được thử trên máy này và dừng tại kiểm tra CUDA. Hugging Face trả HTTP 401 cho shard đã ghim của LLaMA2-7B và LLaMA3-8B. LLaMA-13B đang dùng thông tin checkpoint ứng viên trong manifest. Nguồn tham chiếu cho các bảng là DoRA v6. [Bài báo gốc](https://arxiv.org/html/2402.09353v6)
+
+## Pilot CUDA trên Kaggle
+
+Notebook riêng tư phiên bản 2 chạy SmolLM2-135M FP16 trên Tesla T4, với mã nguồn
+`7f02f8e`. Có 3/4 bước áp dụng cập nhật và GradScaler bỏ qua một bước
+khi giảm scale. Chấm 4 mẫu ở mỗi benchmark, với 0/32 dự đoán đúng và 32/32 phản hồi sai định dạng.
+Peak CUDA allocation đo được là 1.075 GiB. [Log, cấu hình và kết quả](kaggle-pilot.json) ·
+[Dự đoán theo ID](kaggle-pilot-predictions.jsonl)
+
+Phiên bản đầu gặp xung đột Protobuf trên Python 3.13. Phiên bản 2 giữ phụ thuộc tương thích với
+môi trường Kaggle. Các lượt LLaMA2-7B và LLaMA3-8B chờ quyền truy cập checkpoint Meta.
