@@ -94,3 +94,22 @@ kaggle kernels push -p runs/commonsense/kaggle-pilot --accelerator NvidiaTeslaT4
 ```
 
 Mặc định gói dùng SmolLM2-135M để thử CUDA. Dùng `--case table1-llama-7b-dora-r32` để thử hai bước với checkpoint công khai. Thêm `--extended` để thử 12 bước trên 192 mẫu train, 16 mẫu dev và 12 mẫu mỗi bộ test. Lượt hai bước dùng warmup 0 để cả hai bước có LR dương. Lượt 12 bước dùng warmup 1. Cả hai giữ batch hiệu dụng 16 và dùng micro-batch 1. Dùng `--full` cho cấu hình bài báo, với lịch warmup 100 bước từ manifest.
+
+### Ba cấu hình cho bài tập cuối kỳ
+
+DoRA rank 32 so với LoRA rank 32 cho phép đối chiếu phương pháp trên cùng backbone và rank. DoRA rank 32 so với DoRA rank 16 cho phép đo ảnh hưởng của rank với cùng thuật toán. Bảng 15 của DoRA v6 công bố đủ ba mốc tương ứng. LLaMA-7B đã được kiểm tra trên T4 và nạp từ checkpoint công khai của script tác giả. [DoRA v6](https://arxiv.org/html/2402.09353v6)
+
+Cả ba dùng seed 42, cùng 320 mẫu train, 24 dev, 20 mẫu mỗi bộ test, 20 bước thử, micro-batch 1, batch hiệu dụng 16, LR 1e−4 và warmup một bước. Giữ FP16 với scale khởi tạo 1024, beam 4 và tối đa 32 token mới. Báo cáo tính hai phép so sánh theo đúng ID câu hỏi chung. Các mốc Bảng 15 dùng để tham chiếu trên dữ liệu đầy đủ.
+
+Từ lượt LLaMA-7B đã đo, mỗi case cần khoảng `20 × 19,98 + 160 × 2,73 ≈ 837 giây` cho train và chấm. Hai T4 xử lý được hai case cùng lúc khi Kaggle cấp đủ thiết bị. Một T4 chạy tuần tự khoảng 42 phút trước thời gian tải model và cài đặt. Phiên được giới hạn 60 phút.
+
+```sh
+python -m experiments.commonsense.kaggle_bundle --owner <kaggle-username> \
+  --comparison --output runs/commonsense/kaggle-paired-comparison
+kaggle kernels push -p runs/commonsense/kaggle-paired-comparison --accelerator NvidiaTeslaT4 -t 3600
+python -m experiments.commonsense.paired_report \
+  --runs-dir runs/commonsense/kaggle-paired-comparison-output \
+  --output runs/commonsense/paired-report --notebook-url <kaggle-notebook-url>
+```
+
+Khi tải output về để tạo báo cáo, giữ `run.json`, `train.jsonl`, `test/evaluation.json` và tám tệp dự đoán `test/*.jsonl` cho từng cấu hình. Báo cáo xuất HTML tự chứa, cấu hình và log JSON, cùng dự đoán theo ID.
