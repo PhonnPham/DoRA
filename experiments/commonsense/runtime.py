@@ -1,6 +1,7 @@
 """Model loading and serialization helpers for the commonsense commands."""
 
 import json
+import os
 from pathlib import Path
 import platform
 import subprocess
@@ -63,7 +64,8 @@ def environment(device):
                            "src", "experiments/commonsense"], cwd=REPO_ROOT,
                           capture_output=True, text=True, check=False)
     return {
-        "commit": commit.stdout.strip() or None,
+        "commit": commit.stdout.strip() or os.environ.get("DORA_SOURCE_COMMIT"),
+        "source_archive_sha256": os.environ.get("DORA_SOURCE_ARCHIVE_SHA256"),
         "code_dirty": bool(diff.stdout.strip()),
         "platform": platform.platform(),
         "device": str(device),
