@@ -184,6 +184,10 @@ def execute(args, output):
                         peaks[key] = {field: max(values[field], value) for field, value in peaks[key].items()}
                 record["peak_vram"] = peaks
                 save_metrics()
+                count = record["tasks"][task]["count"]
+                if count % (8 * args.chunk_size) == 0:
+                    print(f"{task}: {count}/{len(items[task])}, "
+                          f"ETA {record['tasks'][task]['eta_seconds'] / 60:.1f} min", flush=True)
             export_predictions(output, task, saved[task])
             print(task, record["tasks"][task], flush=True)
 

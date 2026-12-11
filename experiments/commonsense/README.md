@@ -78,6 +78,12 @@ Tạo notebook riêng tư từ một commit Git và chỉ đóng gói các file 
 lưu notebook smoke cho LLaMA2-7B. Gắn secret `HF_TOKEN` trên giao diện Kaggle trước khi chạy GPU.
 [Kaggle CLI và Secrets](https://github.com/Kaggle/kaggle-cli/blob/main/docs/kernels.md)
 
+Với `--verified-mirror`, notebook tải các shard từ bản phân phối Nous Research đã ghim và so từng file
+với checksum hoặc mã Git blob của revision Meta trong `verified_base/sources.json`. LLaMA2-7B dùng các
+file cấu hình Meta đã xác minh cùng tokenizer SentencePiece khớp checksum. LLaMA3-8B khớp cả các file
+cấu hình và tokenizer dùng để chạy. Chế độ này không cần truyền token lên notebook. Repo phân phối và
+checksum được ghi lại trong mỗi run. [Bản phân phối LLaMA2](https://huggingface.co/NousResearch/Llama-2-7b-hf/tree/8efe6c9b93655b934e27bd9981e3ec13e55aee9d) · [Bản phân phối LLaMA3](https://huggingface.co/NousResearch/Meta-Llama-3-8B/tree/315b20096dc791d381d514deb5f8bd9c8d6d3061)
+
 ```sh
 python -m experiments.commonsense.study_kaggle --owner <user> --action reproduction --model llama2-7b \
   --smoke 20 --budget-seconds 3200 --output runs/commonsense/kaggle-reproduction-smoke

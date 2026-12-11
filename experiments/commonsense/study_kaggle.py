@@ -18,7 +18,8 @@ SOURCE_FILES = tuple(f"experiments/commonsense/{name}" for name in (
     "study_config.json", "study_data.py", "study_eval.py", "study_model.py", "study_report.py", "study_train.py",
     "study_verified_base.py", "verified_base/sources.json", "verified_base/llama2-7b/config.json",
     "verified_base/llama2-7b/generation_config.json", "verified_base/llama2-7b/tokenizer_config.json",
-    "verified_base/llama2-7b/special_tokens_map.json",
+    "verified_base/llama2-7b/special_tokens_map.json", "verified_base/llama2-7b/LICENSE.txt",
+    "verified_base/llama2-7b/USE_POLICY.md",
 ))
 
 RUNNER = '''import base64
