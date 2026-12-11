@@ -55,7 +55,7 @@ def dev_loss(model, tokenizer, dev, config, device):
 def resolved_config(args):
     config = CASES[args.case].copy()
     for key in ("dtype", "micro_batch_size", "effective_batch_size", "train_limit",
-                "dev_limit", "max_steps", "max_length", "seed"):
+                "dev_limit", "max_steps", "max_length", "warmup_steps", "seed"):
         value = getattr(args, key)
         if value is not None:
             config[key] = value
@@ -66,7 +66,7 @@ def resolved_config(args):
     if config["scope"] != "pilot" and any(
         config.get(key) != CASES[args.case].get(key)
         for key in ("dtype", "micro_batch_size", "effective_batch_size", "train_limit",
-                    "dev_limit", "max_steps", "max_length")
+                    "dev_limit", "max_steps", "max_length", "warmup_steps")
     ):
         config["scope"] = "adjusted"
     return config
@@ -212,9 +212,13 @@ def main():
     for key in ("micro-batch-size", "effective-batch-size", "train-limit", "dev-limit",
                 "max-steps", "max-length"):
         parser.add_argument("--" + key, type=positive_int)
+    parser.add_argument("--warmup-steps", type=int)
     parser.add_argument("--seed", type=int)
     add_device_options(parser)
-    train(parser.parse_args())
+    args = parser.parse_args()
+    if args.warmup_steps is not None and args.warmup_steps < 0:
+        parser.error("--warmup-steps must be non-negative")
+    train(args)
 
 
 if __name__ == "__main__":

@@ -89,4 +89,4 @@ python -m experiments.commonsense.kaggle_bundle \
 kaggle kernels push -p runs/commonsense/kaggle-pilot --accelerator NvidiaTeslaT4 -t 900
 ```
 
-Mặc định gói dùng SmolLM2-135M để thử CUDA. Dùng `--case table1-llama2-7b-dora-r32` để thử hai bước của pipeline với model trong bài, hoặc thêm `--full` để chạy cấu hình đầy đủ. Thử ngắn trước khi chạy dài để kiểm tra quyền tải, VRAM và quota của tài khoản.
+Mặc định gói dùng SmolLM2-135M để thử CUDA. Dùng `--case table1-llama-7b-dora-r32` để thử hai bước với checkpoint công khai. Thêm `--extended` để thử 12 bước trên 192 mẫu train, 16 mẫu dev và 12 mẫu mỗi bộ test. Lượt hai bước dùng warmup 0 để cả hai bước có LR dương. Lượt 12 bước dùng warmup 1. Cả hai giữ batch hiệu dụng 16 và dùng micro-batch 1. Dùng `--full` cho cấu hình bài báo, với lịch warmup 100 bước từ manifest.

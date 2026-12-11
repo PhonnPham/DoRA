@@ -73,8 +73,8 @@ run("-m", "experiments.commonsense.evaluate", *common, "--measure-weights", *JOB
 def bundle(args):
     config = CASES[args.case]
     pilot = config["scope"] == "pilot"
-    if pilot and args.full:
-        raise ValueError("Choose a paper case for --full")
+    if pilot and (args.full or args.extended):
+        raise ValueError("Choose a paper case for --full or --extended")
     if not re.fullmatch(r"[a-z0-9_-]+", args.owner):
         raise ValueError("Use the Kaggle account slug as --owner")
 
@@ -86,9 +86,13 @@ def bundle(args):
     if pilot:
         train_args = ["--dtype", "float16"]
         eval_args = ["--limit", "4", "--beams", "1", "--max-new-tokens", "16", "--batch-size", "2"]
+    elif args.extended:
+        train_args = ["--train-limit", "192", "--dev-limit", "16", "--max-steps", "12",
+                      "--micro-batch-size", "1", "--warmup-steps", "1"]
+        eval_args = ["--limit", "12"]
     elif not args.full:
         train_args = ["--train-limit", "32", "--dev-limit", "8", "--max-steps", "2",
-                      "--micro-batch-size", "1"]
+                      "--micro-batch-size", "1", "--warmup-steps", "0"]
         eval_args = ["--limit", "4"]
 
     job = {
@@ -98,7 +102,7 @@ def bundle(args):
         "needs_hf_token": config["model_spec"]["repo_id"].startswith("meta-llama/"),
         "train_args": train_args, "eval_args": eval_args,
     }
-    suffix = "full" if args.full else "pilot" if pilot else "preflight"
+    suffix = "full" if args.full else "extended" if args.extended else "pilot" if pilot else "preflight"
     title = f"DoRA {args.case} {suffix}"
     slug = title.lower().replace(" ", "-")
     source = HEADER + f"JOB = {job!r}\nSOURCE_ARCHIVE = {b64encode(archive).decode('ascii')!r}\n" + RUNNER
@@ -119,7 +123,9 @@ def main():
     parser.add_argument("--owner", required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--case", choices=CASES, default="pilot-dora")
-    parser.add_argument("--full", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--full", action="store_true", help="Run the complete paper configuration")
+    mode.add_argument("--extended", action="store_true", help="Run the 12-step GPU check")
     bundle(parser.parse_args())
 
 
