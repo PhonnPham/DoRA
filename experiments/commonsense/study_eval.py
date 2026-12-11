@@ -17,6 +17,7 @@ from .prepare_data import sha256
 from .runtime import positive_int, write_json
 from .study import CONFIG, DEFAULT_DATA, DEFAULT_STUDY, EXPERIMENTS, MODELS, TASKS, locked_run, model_spec
 from .study_model import load_base, load_official_adapter, logical_parameter_counts, memory_peaks, official_files, record_environment, reset_memory_tracking
+from .study_verified_base import base_distribution
 
 
 @torch.inference_mode()
@@ -100,7 +101,7 @@ def execute(args, output):
     protocol = {**CONFIG["evaluation"], "limit_per_task": args.smoke, "seed": 42, "decode": "generation"}
     spec = model_spec(args.model)
     dataset = CommonsenseData(args.data_dir)
-    identity = {"experiment": args.experiment, "model": args.model, "base": spec,
+    identity = {"experiment": args.experiment, "model": args.model, "base": spec, "base_distribution": base_distribution(args.model),
                 "adapter_sha256": source["weights_sha256"], "adapter_config_sha256": source["config_sha256"],
                 "dataset_revision": dataset.spec["revision"], "split_sha256": sha256(args.data_dir / "splits.json"),
                 "protocol": protocol, "precision": args.precision, "placement": args.placement, "chunk_size": args.chunk_size,

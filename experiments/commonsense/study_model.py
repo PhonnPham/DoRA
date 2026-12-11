@@ -16,6 +16,7 @@ from .cases import INPUTS
 from .prepare_data import sha256
 from .runtime import environment
 from .study import CONFIG, MODELS, model_spec
+from .study_verified_base import base_distribution, verified_snapshot
 
 
 TARGETS = tuple(INPUTS["table8"]["target_modules"])
@@ -55,8 +56,11 @@ def load_base(model_key, precision, placement="single"):
     if precision == "nf4" and not is_bitsandbytes_available():
         raise RuntimeError("Install the pinned CUDA bitsandbytes package for NF4")
 
-    revision = {"revision": spec["revision"], "trust_remote_code": False}
-    tokenizer = AutoTokenizer.from_pretrained(spec["repo_id"], **revision,
+    source = base_distribution(model_key)
+    location = verified_snapshot(model_key, source) if source["verified_mirror"] else spec["repo_id"]
+    revision = {"local_files_only": True} if source["verified_mirror"] else {"revision": spec["revision"]}
+    revision["trust_remote_code"] = False
+    tokenizer = AutoTokenizer.from_pretrained(location, **revision,
                                                use_fast=spec["tokenizer_file"] != "tokenizer.model")
     tokenizer.padding_side = "left"
     tokenizer.pad_token_id = 0
@@ -69,7 +73,8 @@ def load_base(model_key, precision, placement="single"):
         headroom = 1536 * 2**20
         options.update(device_map="balanced", max_memory={idx: torch.cuda.mem_get_info(idx)[0] - headroom
                                                            for idx in range(torch.cuda.device_count())})
-    model = AutoModelForCausalLM.from_pretrained(spec["repo_id"], **options)
+    model = AutoModelForCausalLM.from_pretrained(location, **options)
+    model.name_or_path = spec["repo_id"]
     if any(str(value) in {"cpu", "disk"} for value in model.hf_device_map.values()):
         raise ValueError("This run needs enough GPU memory to avoid CPU or disk offload")
     if precision == "nf4" and not getattr(model, "is_loaded_in_4bit", False):

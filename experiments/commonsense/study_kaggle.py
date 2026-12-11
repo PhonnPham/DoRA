@@ -16,6 +16,9 @@ SOURCE_FILES = tuple(f"experiments/commonsense/{name}" for name in (
     "cases.py", "data.py", "inputs.json", "matrix.py", "paper_reference.json", "prepare_data.py",
     "report_html.py", "requirements.txt", "requirements-study.txt", "runtime.py", "study.py",
     "study_config.json", "study_data.py", "study_eval.py", "study_model.py", "study_report.py", "study_train.py",
+    "study_verified_base.py", "verified_base/sources.json", "verified_base/llama2-7b/config.json",
+    "verified_base/llama2-7b/generation_config.json", "verified_base/llama2-7b/tokenizer_config.json",
+    "verified_base/llama2-7b/special_tokens_map.json",
 ))
 
 RUNNER = '''import base64
@@ -72,7 +75,10 @@ for handle in JOB["inputs"]:
 (Path("/kaggle/working") / "dora-study-job.json").write_text(json.dumps(JOB, indent=2))
 action = JOB["action"]
 if action != "report":
-    if not os.environ.get("HF_TOKEN"):
+    if JOB["verified_mirror"]:
+        os.environ["DORA_STUDY_BASE_SOURCE"] = "verified-mirror"
+        os.environ["HF_HUB_DISABLE_IMPLICIT_TOKEN"] = "1"
+    elif not os.environ.get("HF_TOKEN"):
         from kaggle_secrets import UserSecretsClient
         try:
             os.environ["HF_TOKEN"] = UserSecretsClient().get_secret("HF_TOKEN")
@@ -135,6 +141,7 @@ def bundle(args):
     job = {"commit": commit, "archive_sha256": sha256(archive).hexdigest(), "action": args.action,
            "inputs": args.input_kernel, "model": args.model, "smoke": args.smoke, "tasks": args.tasks,
            "resume": args.resume, "placement": args.placement, "budget_seconds": args.budget_seconds,
+           "verified_mirror": args.verified_mirror,
            "precision": args.precision or {"train": "nf4", "self-eval": "nf4", "reproduction": "fp16"}.get(args.action)}
     script = f"JOB = {job!r}\nSOURCE_ARCHIVE = {b64encode(archive).decode('ascii')!r}\n\n" + RUNNER
     args.output.mkdir(parents=True, exist_ok=False)
@@ -158,6 +165,7 @@ def main():
     parser.add_argument("--precision", choices=("fp16", "nf4"))
     parser.add_argument("--placement", choices=("single", "balanced"), default="single")
     parser.add_argument("--budget-seconds", type=int, default=36000)
+    parser.add_argument("--verified-mirror", action="store_true")
     args = parser.parse_args()
     if not re.fullmatch(r"[a-z0-9_-]+", args.owner) or (args.name_suffix and not re.fullmatch(r"[a-z0-9-]+", args.name_suffix)):
         parser.error("Use lowercase Kaggle slugs for --owner and --name-suffix")
