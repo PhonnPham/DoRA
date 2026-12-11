@@ -135,6 +135,8 @@ def bundle(args):
         name += "-smoke"
     if args.name_suffix:
         name += f"-{args.name_suffix}"
+    if len(name) > 50:
+        name = f"{name[:41].rstrip('-')}-{sha256(name.encode()).hexdigest()[:8]}"
     settings = {"id": f"{args.owner}/{name}", "title": name.replace("-", " "), "code_file": "dora-study.py",
                 "language": "python", "kernel_type": "script", "is_private": True,
                 "enable_gpu": args.action != "report", "enable_internet": True, "dataset_sources": [],

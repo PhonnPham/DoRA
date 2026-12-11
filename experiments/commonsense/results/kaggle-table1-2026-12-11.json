@@ -1,0 +1,36 @@
+[
+  {
+    "model": "llama2-7b",
+    "task": "boolq",
+    "rank": 16,
+    "received_at": "2026-12-11T19:14:42+07:00",
+    "kaggle_kernel": "vnphnphm/dora-study-reproduction-llama2-7b-reprodu-3e7a34f3",
+    "provenance": "kaggle_live_log",
+    "paper_accuracy_pct": 72.0,
+    "delta_pp": 0.018348623853214008,
+    "count": 3270,
+    "expected": 3270,
+    "correct": 2355,
+    "invalid": 0,
+    "accuracy_pct": 72.01834862385321,
+    "seconds": 1268.6043882649994,
+    "eta_seconds": 0.0
+  },
+  {
+    "model": "llama3-8b",
+    "task": "boolq",
+    "rank": 16,
+    "received_at": "2026-12-11T19:23:25+07:00",
+    "kaggle_kernel": "vnphnphm/dora-study-reproduction-llama3-8b-reprodu-3679992a",
+    "provenance": "kaggle_live_log",
+    "paper_accuracy_pct": 74.5,
+    "delta_pp": 0.025993883792054362,
+    "count": 3270,
+    "expected": 3270,
+    "correct": 2437,
+    "invalid": 0,
+    "accuracy_pct": 74.52599388379205,
+    "seconds": 1203.3460818409997,
+    "eta_seconds": 0.0
+  }
+]

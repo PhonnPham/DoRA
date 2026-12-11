@@ -66,7 +66,12 @@ def save_log(output, history):
     temporary = output / "train_log.partial"
     with temporary.open("w", encoding="utf-8") as file:
         for row in history:
-            file.write(json.dumps(row, allow_nan=False) + "\n")
+            invalid = [name for name, value in row.items() if isinstance(value, float) and not isfinite(value)]
+            logged = dict(row)
+            if invalid:
+                logged.update(dict.fromkeys(invalid))
+                logged["nonfinite_fields"] = invalid
+            file.write(json.dumps(logged, allow_nan=False) + "\n")
     temporary.replace(output / "train_log.jsonl")
 
 
