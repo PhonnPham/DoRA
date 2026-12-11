@@ -60,6 +60,25 @@ class CommonsenseTest(unittest.TestCase):
         self.assertEqual(result["attention_mask"], [[0, 0, 0, 0, 1, 1, 1, 1]])
         self.assertEqual(result["labels"], [[-100, -100, -100, -100, 1, 7, 8, 2]])
 
+    def test_answer_loss_keeps_the_same_focus_inputs_at_the_cutoff(self):
+        class Tokenizer:
+            eos_token_id = 2
+            pad_token_id = 0
+
+            def __call__(self, prompt, *, truncation, max_length):
+                ids = [1, 3, 4, 5, 6, 7]
+                if prompt.endswith("answer"):
+                    ids = [1, 3, 4, 5, 6, 8, 9]
+                return {"input_ids": ids}
+
+        rows = [{"instruction": "Q", "input": "", "output": "answer"}]
+        kwargs = {"preserve_answer": True}
+        full = training_batch(Tokenizer(), rows, 4, **kwargs)
+        answer = training_batch(Tokenizer(), rows, 4, train_on_inputs=False, **kwargs)
+        self.assertEqual(full["input_ids"], answer["input_ids"])
+        self.assertEqual(answer["input_ids"], [[0, 0, 0, 0, 5, 6, 8, 9]])
+        self.assertEqual(answer["labels"], [[-100, -100, -100, -100, -100, -100, 8, 9]])
+
     def test_checkpoint_and_merge_for_both_methods(self):
         for method in ("dora", "lora"):
             with self.subTest(method=method), tempfile.TemporaryDirectory() as folder:

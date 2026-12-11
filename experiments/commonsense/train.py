@@ -26,8 +26,9 @@ def batches(rows, batch_size):
         yield rows[start:start + batch_size]
 
 
-def model_batch(tokenizer, rows, max_length, device):
-    batch = training_batch(tokenizer, rows, max_length)
+def model_batch(tokenizer, rows, config, device):
+    batch = training_batch(tokenizer, rows, config["max_length"], train_on_inputs=config["train_on_inputs"],
+                           preserve_answer=config.get("preserve_answer", False))
     tokens = sum(sum(label != -100 for label in seq[1:]) for seq in batch["labels"])
     return {key: torch.tensor(value, device=device) for key, value in batch.items()}, tokens
 
@@ -44,7 +45,7 @@ def dev_loss(model, tokenizer, dev, config, device):
     loss_sum = 0.0
     token_count = 0
     for chunk in batches(dev, config["micro_batch_size"]):
-        batch, tokens = model_batch(tokenizer, chunk, config["max_length"], device)
+        batch, tokens = model_batch(tokenizer, chunk, config, device)
         with autocast(config, device):
             loss = model(**batch, use_cache=False).loss
         loss_sum += loss.item() * tokens
@@ -54,8 +55,9 @@ def dev_loss(model, tokenizer, dev, config, device):
 
 def resolved_config(args):
     config = CASES[args.case].copy()
-    for key in ("dtype", "micro_batch_size", "effective_batch_size", "train_limit",
-                "dev_limit", "max_steps", "max_length", "seed"):
+    changes = ("dtype", "micro_batch_size", "effective_batch_size", "train_limit", "dev_limit",
+               "max_steps", "max_length", "warmup_steps", "learning_rate", "fp16_init_scale")
+    for key in (*changes, "seed"):
         value = getattr(args, key)
         if value is not None:
             config[key] = value
@@ -64,9 +66,7 @@ def resolved_config(args):
     if config["max_length"] < 2:
         raise ValueError("max_length must be at least two tokens")
     if config["scope"] != "pilot" and any(
-        config.get(key) != CASES[args.case].get(key)
-        for key in ("dtype", "micro_batch_size", "effective_batch_size", "train_limit",
-                    "dev_limit", "max_steps", "max_length")
+        config.get(key) != CASES[args.case].get(key) for key in changes
     ):
         config["scope"] = "adjusted"
     return config
@@ -127,7 +127,7 @@ def train(args):
     optimizer = torch.optim.AdamW(parameters, lr=config["learning_rate"], weight_decay=0.0)
     scheduler = get_linear_schedule_with_warmup(optimizer, warmup, total_steps)
     fp16 = device.type == "cuda" and config["dtype"] == "float16"
-    scaler = torch.cuda.amp.GradScaler(enabled=fp16) if fp16 else None
+    scaler = torch.cuda.amp.GradScaler(init_scale=config.get("fp16_init_scale", 65536)) if fp16 else None
     if device.type == "cuda":
         torch.cuda.reset_peak_memory_stats(device)
     started = perf_counter()
@@ -142,7 +142,7 @@ def train(args):
                 break
             model.train()
             batch_rows = [train_rows[index] for index in indices]
-            micro_batches = [model_batch(tokenizer, part, config["max_length"], device)
+            micro_batches = [model_batch(tokenizer, part, config, device)
                              for part in batches(batch_rows, config["micro_batch_size"])]
             tokens = sum(count for _, count in micro_batches)
             optimizer.zero_grad(set_to_none=True)
@@ -212,9 +212,17 @@ def main():
     for key in ("micro-batch-size", "effective-batch-size", "train-limit", "dev-limit",
                 "max-steps", "max-length"):
         parser.add_argument("--" + key, type=positive_int)
+    parser.add_argument("--warmup-steps", type=int)
+    parser.add_argument("--learning-rate", type=float)
+    parser.add_argument("--fp16-init-scale", type=positive_int)
     parser.add_argument("--seed", type=int)
     add_device_options(parser)
-    train(parser.parse_args())
+    args = parser.parse_args()
+    if args.warmup_steps is not None and args.warmup_steps < 0:
+        parser.error("--warmup-steps must be non-negative")
+    if args.learning_rate is not None and (not math.isfinite(args.learning_rate) or args.learning_rate <= 0):
+        parser.error("--learning-rate must be finite and positive")
+    train(args)
 
 
 if __name__ == "__main__":

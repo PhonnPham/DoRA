@@ -1,0 +1,165 @@
+"""Compare focused DoRA runs with the paper and the previous seed-matched run."""
+
+import argparse
+from collections import Counter
+from html import escape
+import json
+from pathlib import Path
+from statistics import mean
+
+from .kaggle_bundle import FOCUSED_CASES, FOCUSED_TASKS
+from .matrix import REFERENCE
+from .paired_report import experiment_signature, paired_difference, read_case, read_json, read_lines
+from .prepare_data import REPO_ROOT
+from .report_html import STYLE, number, table
+
+
+LABELS = dict(zip(FOCUSED_CASES, ("Rank 32 · loss toàn chuỗi", "Rank 32 · loss đáp án",
+                                "Rank 4 · loss đáp án", "Rank 8 · loss đáp án"), strict=True))
+LABELS["previous"] = "Rank 32 · lượt 20 bước"
+TASK_LABELS = dict(zip(FOCUSED_TASKS, ("BoolQ", "PIQA", "ARC-e"), strict=True))
+PAPER = {row["rank"]: row for row in REFERENCE["tables"]["15"]
+         if row["model"] == "llama-7b" and row["method"] == "DoRA"}
+
+
+def old_predictions(path):
+    rows = {task: {} for task in FOCUSED_TASKS}
+    for row in read_lines(path):
+        if row["case"] == "table15-llama-7b-dora-r32" and row["task"] in rows:
+            rows[row["task"]][row["id"]] = row
+    if any(len(rows[task]) != 20 for task in FOCUSED_TASKS):
+        raise ValueError("The previous run must provide 20 samples for every selected task")
+    return rows
+
+
+def compare_pair(left, right, predictions):
+    a, b = predictions[left], predictions[right]
+    if right == "previous":
+        a = {task: {sample_id: a[task][sample_id] for sample_id in b[task]} for task in FOCUSED_TASKS}
+    return {"left": left, "right": right, **paired_difference(a, b, FOCUSED_TASKS)}
+
+
+def build_summary(records, predictions):
+    rows = []
+    for case, record in records.items():
+        config = record["run"]["config"]
+        paper = PAPER[config["rank"]]
+        for task in FOCUSED_TASKS:
+            metrics = record["test"]["tasks"][task]
+            predicted = Counter(row["prediction"] or "Sai định dạng" for row in predictions[case][task].values())
+            top, top_count = predicted.most_common(1)[0]
+            rows.append({"case": case, "task": task, **metrics, "paper_accuracy_pct": paper[task],
+                         "gap_pp": 100 * metrics["accuracy"] - paper[task],
+                         "top_prediction": top, "top_prediction_count": top_count})
+    return rows
+
+
+def render_report(records, rows, pairs, audit, url, seconds):
+    details, overall = [], []
+    for row in rows:
+        details.append([LABELS[row["case"]], TASK_LABELS[row["task"]], f"{row['correct']}/{row['count']}",
+                        number(row["accuracy"] * 100), number(row["paper_accuracy_pct"]), number(row["gap_pp"]),
+                        row["invalid"], f"{row['top_prediction']} ({row['top_prediction_count']}/{row['count']})"])
+    for case, record in records.items():
+        train, test = record["run"], record["test"]
+        rank = train["config"]["rank"]
+        same_tasks = mean(PAPER[rank][task] for task in FOCUSED_TASKS)
+        accuracy = 100 * test["macro_accuracy"]
+        updates = sum(step["optimizer_applied"] and step["lr"] > 0 for step in record["training_log"])
+        elapsed = (train["training_seconds"] + test["evaluation_seconds"]) / 60
+        overall.append([LABELS[case], number(accuracy), number(same_tasks), number(accuracy - same_tasks),
+                        updates, number(train["peak_cuda_allocated_bytes"] / 2**30), number(elapsed)])
+    paired = [[LABELS[pair["left"]], LABELS[pair["right"]], pair["examples"], number(pair["delta_pp"]),
+               f"{number(pair['low_pp'])} đến {number(pair['high_pp'])}",
+               f"{pair['only_left_correct']} / {pair['only_right_correct']}"] for pair in pairs]
+    improvements = [f"{LABELS[pair['left']]} thay đổi {number(pair['delta_pp'])} điểm phần trăm"
+                    for pair in pairs if pair["right"] == "previous"]
+    answer_share = 100 * audit["previous_answer_tokens"] / audit["previous_supervised_tokens"]
+    overlap = sum(audit["focus_test_overlaps_with_train_or_dev"].values())
+    session = f"Phiên Kaggle mất {number(seconds / 60)} phút theo log. " if seconds is not None else ""
+    first = records[FOCUSED_CASES[0]]["run"]
+    spec = first["config"]["model_spec"]
+    return f"""<!doctype html>
+<html lang="vi"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DoRA trên BoolQ, PIQA và ARC-e</title>
+<style>{STYLE}</style>
+<body><main>
+<h1>DoRA trên BoolQ, PIQA và ARC-e</h1>
+<section><h2>1. Giới thiệu</h2>
+<p>Thí nghiệm kiểm tra tác động của mục tiêu loss và rank trong giới hạn hai giờ. Chọn trước BoolQ, PIQA
+và ARC-e để bao phủ ba dạng nhãn. Các mốc rank 4, 8 và 32 lấy từ Bảng 15. Ba mốc rank 32 trùng hàng
+LLaMA-7B DoRA của Bảng 1. <a href="https://arxiv.org/html/2402.09353v6">DoRA v6</a></p></section>
+<section><h2>2. Phương pháp</h2>
+<p>Giữ checkpoint {escape(spec['repo_id'])} ở <code>{escape(spec['revision'])}</code>, AdamW, batch hiệu dụng 16,
+dropout 0,05, cutoff 256, năm lớp đích và giải mã beam 4. Chọn LR 2e−4 theo script LLaMA-7B của tác giả.
+Mỗi cấu hình chạy 56 bước trên 896 train và dùng 120 dev. Micro-batch 1, warmup 4 và α = 2 × rank.
+Mỗi bộ test dùng 40 câu cố định với seed 42, chấm bằng parser gốc.
+<a href="https://raw.githubusercontent.com/NVlabs/DoRA/7e2f10abbe8efe212c8fca1d983ae1d04ef13a18/commonsense_reasoning/llama_7B_Dora.sh">Script tác giả</a></p>
+<p>Cặp rank 32 nhận cùng token đầu vào. Khi prompt vượt cutoff, cả hai giữ phần đuôi để bảo toàn câu trả lời.
+Một nhánh tính loss toàn chuỗi, nhánh kia chỉ tính loss từ ranh giới câu trả lời. Hai rank thấp dùng cùng loss đáp án.
+Kiểm tra prompt sau chuẩn hóa ghi nhận {overlap} câu test trùng với train hoặc dev đã chọn.
+Mã chạy được ghim tại <code>{escape(first['environment']['commit'])}</code>.</p></section>
+<section><h2>3. Kết quả</h2>
+<p>{session}Mốc trung bình bài báo bên dưới được tính lại trên đúng ba benchmark được chọn. Tác giả chấm
+toàn bộ từng bộ. Kết quả nhóm dùng 40 câu mỗi bộ nên chênh lệch mang tính mô tả.</p>
+{table(['Cấu hình', 'TB nhóm (%)', 'TB bài báo (%)', 'Δ (điểm %)', 'Bước cập nhật', 'VRAM (GiB)', 'Train và chấm (phút)'], overall)}
+<h3>Đối chiếu trực tiếp từng benchmark</h3>
+{table(['Cấu hình', 'Bộ test', 'Đúng', 'Nhóm (%)', 'Bài báo (%)', 'Δ (điểm %)', 'Sai định dạng', 'Nhãn sinh nhiều nhất'], details)}
+<h3>So sánh trên cùng câu hỏi</h3>
+{table(['Vế trái', 'Vế phải', 'Câu chung', 'Δ (điểm %)', 'Khoảng 95%', 'Chỉ trái đúng / chỉ phải đúng'], paired)}
+<p>Khoảng 95% tính bằng 5.000 lượt bootstrap ghép cặp, lấy mẫu trong từng benchmark.</p>
+</section>
+<section><h2>4. Thảo luận</h2>
+<p>Lượt cũ chỉ có 20 bước trên 320 mẫu, trong khi cấu hình đủ ba epoch cần khoảng 31.932 bước.
+Ở lượt cũ, khoảng {number(answer_share)}% token tính loss thuộc phần đáp án và EOS theo ranh giới tokenizer.
+Cutoff 256 làm mất toàn bộ đáp án ở {audit['previous_without_answer']}/{audit['previous_train_rows']} mẫu.
+DoRA rank 16 sinh cùng nhãn <code>answer1</code> cho cả 20 câu ARC-e, cho thấy nhiều câu sai dù parser nhận được nhãn.</p>
+<p>Trên 60 câu chung với lượt trước, {escape(' và '.join(improvements))}.
+Đối chiếu này phản ánh đồng thời thay đổi về số mẫu train, learning rate, cắt prompt và warmup.
+Cặp rank 32 mới giữ các yếu tố đó giống nhau để kiểm tra riêng loss đáp án.</p>
+</section>
+<p><a href="{escape(url)}">Notebook Kaggle</a></p>
+</main></body></html>
+"""
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--runs-dir", type=Path, required=True)
+    parser.add_argument("--audit", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--notebook-url", required=True)
+    args = parser.parse_args()
+
+    runs = {case: read_case(args.runs_dir / case, case, FOCUSED_TASKS) for case in FOCUSED_CASES}
+    records = {case: value[0] for case, value in runs.items()}
+    signatures = [experiment_signature(record, varying=("train_on_inputs",)) for record in records.values()]
+    if any(signature != signatures[0] for signature in signatures):
+        raise ValueError("The focused runs must share the same data and setup")
+    predictions = {case: value[1] for case, value in runs.items()}
+    base = REPO_ROOT / "experiments/commonsense/results/paired/predictions.jsonl"
+    predictions["previous"] = old_predictions(base)
+    full, answer, rank4, rank8 = FOCUSED_CASES
+    targets = [(full, "previous"), (answer, "previous"), (answer, full), (answer, rank4), (answer, rank8)]
+    pairs = [compare_pair(left, right, predictions) for left, right in targets]
+    rows = build_summary(records, predictions)
+    audit = read_json(args.audit)
+    logs = list(args.runs_dir.glob("*.log"))
+    seconds = max((event["time"] for event in read_json(logs[0])), default=None) if len(logs) == 1 else None
+
+    args.output.mkdir(parents=True, exist_ok=False)
+    (args.output / "report.html").write_text(render_report(records, rows, pairs, audit, args.notebook_url, seconds),
+                                             encoding="utf-8")
+    summary = {"notebook_url": args.notebook_url, "session_seconds": seconds, "audit": audit,
+               "results": records, "paper_comparisons": rows, "paired_comparisons": pairs}
+    (args.output / "summary.json").write_text(json.dumps(summary, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    with (args.output / "predictions.jsonl").open("w", encoding="utf-8") as output:
+        for case in FOCUSED_CASES:
+            for task, answers in predictions[case].items():
+                for row in answers.values():
+                    output.write(json.dumps({"case": case, "task": task, **row}, ensure_ascii=False) + "\n")
+
+
+if __name__ == "__main__":
+    main()

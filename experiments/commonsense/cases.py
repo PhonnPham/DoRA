@@ -66,6 +66,13 @@ def build_cases():
         add(f"table7-llama-7b-{name}", "llama-7b", "dora", 32,
             detach_norm=detach, effective_batch_size=16, micro_batch_size=4)
 
+    focused = {"scope": "adjusted", "learning_rate": 2e-4, "train_limit": 896, "dev_limit": 120,
+               "max_steps": 56, "micro_batch_size": 1, "warmup_steps": 4, "fp16_init_scale": 1024,
+               "preserve_answer": True}
+    add("focus-dora-r32-inputs", "llama-7b", "dora", 32, **focused)
+    for rank in (32, 4, 8):
+        add(f"focus-dora-r{rank}-answer", "llama-7b", "dora", rank, train_on_inputs=False, **focused)
+
     pilot = {
         "scope": "pilot",
         "dtype": "float32",
