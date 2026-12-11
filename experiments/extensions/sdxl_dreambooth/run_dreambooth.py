@@ -191,9 +191,13 @@ def train_one_method(method: str, args: argparse.Namespace) -> Path:
         te_lora_cfg = LoraConfig(
             r=args.rank,
             lora_alpha=args.rank,
-            use_dora=(method == "dora"),
+            use_dora=False,
             target_modules=TEXT_ENCODER_TARGETS,
         )
+
+        if args.train_text_encoder:
+            text_encoder.to(dtype=torch.float32)
+            text_encoder_2.to(dtype=torch.float32)
 
         start_step = 0
         resume_state = None
@@ -224,6 +228,9 @@ def train_one_method(method: str, args: argparse.Namespace) -> Path:
             param_groups.append({"params": te_trainable, "lr": args.text_encoder_lr})
             all_trainable.extend(te_trainable)
 
+        for param in all_trainable:
+            param.data = param.data.to(dtype=torch.float32)
+
         try:
             import bitsandbytes as bnb  # type: ignore
 
@@ -232,6 +239,8 @@ def train_one_method(method: str, args: argparse.Namespace) -> Path:
             )
         except Exception:
             optimizer = torch.optim.AdamW(param_groups)
+
+        scaler = torch.amp.GradScaler("cuda", enabled=(torch.cuda.is_available() and weight_dtype == torch.float16))
 
         gen = torch.Generator().manual_seed(args.seed)
         if resume_state is not None:
@@ -267,16 +276,16 @@ def train_one_method(method: str, args: argparse.Namespace) -> Path:
                 timesteps = torch.randint(0, noise_scheduler.config.num_train_timesteps, (1,), device=device).long()
                 noisy_latents = noise_scheduler.add_noise(latents, noise, timesteps)
 
-                with autocast_ctx:
-                    if args.train_text_encoder and text_encoder is not None and text_encoder_2 is not None:
-                        prompt_embeds, pooled_embeds = encode_sdxl_prompt_trainable(
-                            tokenizers, (text_encoder, text_encoder_2), prompt, device
-                        )
-                    else:
-                        pe_cpu, pool_cpu = embed_cache[prompt]
-                        prompt_embeds = pe_cpu.to(device=device, dtype=weight_dtype)
-                        pooled_embeds = pool_cpu.to(device=device, dtype=weight_dtype)
+                if args.train_text_encoder and text_encoder is not None and text_encoder_2 is not None:
+                    prompt_embeds, pooled_embeds = encode_sdxl_prompt_trainable(
+                        tokenizers, (text_encoder, text_encoder_2), prompt, device
+                    )
+                else:
+                    pe_cpu, pool_cpu = embed_cache[prompt]
+                    prompt_embeds = pe_cpu.to(device=device, dtype=weight_dtype)
+                    pooled_embeds = pool_cpu.to(device=device, dtype=weight_dtype)
 
+                with autocast_ctx:
                     added_cond = {"text_embeds": pooled_embeds.to(weight_dtype), "time_ids": add_time_ids}
                     model_pred = unet(
                         noisy_latents,
@@ -286,11 +295,16 @@ def train_one_method(method: str, args: argparse.Namespace) -> Path:
                     ).sample
                     loss = F.mse_loss(model_pred.float(), noise.float(), reduction="mean") / args.grad_accum
 
-                loss.backward()
+                if not torch.isfinite(loss):
+                    raise RuntimeError(f"Non-finite loss ({loss.item()}) detected at step {step}")
+
+                scaler.scale(loss).backward()
                 accum_loss += float(loss.item())
 
+            scaler.unscale_(optimizer)
             torch.nn.utils.clip_grad_norm_(all_trainable, 1.0)
-            optimizer.step()
+            scaler.step(optimizer)
+            scaler.update()
 
             if step % 25 == 0 or step == args.max_train_steps:
                 print(f"[{method}] step {step}/{args.max_train_steps} | loss={accum_loss:.4f}")
@@ -333,7 +347,7 @@ def train_one_method(method: str, args: argparse.Namespace) -> Path:
             eval_pipe.text_encoder_2 = PeftModel.from_pretrained(
                 eval_pipe.text_encoder_2, str(final_dir / "text_encoder_2")
             )
-        eval_pipe.to(device)
+        eval_pipe.to(device=device, dtype=weight_dtype)
         # Keep VAE in native pipeline dtype so diffusers handles any fp16 force_upcast cleanly.
         for seed in missing_seeds:
             g = torch.Generator(device=device).manual_seed(seed)
