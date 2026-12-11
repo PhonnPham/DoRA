@@ -5,11 +5,13 @@ from base64 import b64encode
 from hashlib import sha256
 import json
 from pathlib import Path
+from pprint import pformat
 import re
 import subprocess
+from textwrap import indent, wrap
 
 from .prepare_data import REPO_ROOT
-from .study import MODELS, TASKS
+from .study import MODELS, OFFICIAL_RANKS, TASKS
 
 
 SOURCE_FILES = tuple(f"experiments/commonsense/{name}" for name in (
@@ -35,6 +37,7 @@ from time import monotonic
 from zipfile import ZipFile
 
 
+# 1. Open the exact source revision packaged with this notebook.
 started = monotonic()
 working = Path("/kaggle/working/study")
 working.mkdir(parents=True, exist_ok=True)
@@ -71,6 +74,7 @@ def restore_input(handle):
         shutil.copy2(file, target)
 
 
+# 2. Restore completed work and configure the GPU and dependencies.
 for handle in JOB["inputs"]:
     restore_input(handle)
 (Path("/kaggle/working") / "dora-study-job.json").write_text(json.dumps(JOB, indent=2))
@@ -94,6 +98,7 @@ run("pip", "install", "-r", f"experiments/commonsense/{requirements}")
 if action == "report":
     run("experiments.commonsense.study_report", "--runs-dir", working, "--output", Path("/kaggle/working/report"))
 else:
+    # 3. Prepare the pinned splits, then run the selected tasks.
     data = workspace / "data"
     sample = working / "data"
     if action == "train":
@@ -113,8 +118,11 @@ else:
         run("experiments.commonsense.study_train", *common, "--sample-dir", sample, "--output", output, *extra)
     else:
         experiment = "self_training" if action == "self-eval" else "reproduction"
-        output = working / experiment / model / ("smoke" if JOB["smoke"] else "test")
+        experiment_folder = "reproduction_r32" if JOB["rank"] == 32 else experiment
+        output = working / experiment_folder / model / ("smoke" if JOB["smoke"] else "test")
         extra = ["--training-run", working / "self_training" / model / "train"] if action == "self-eval" else []
+        if JOB["rank"] == 32:
+            extra.extend(["--rank", 32])
         if JOB["smoke"]:
             extra.extend(["--smoke", JOB["smoke"]])
         if JOB["tasks"]:
@@ -131,6 +139,8 @@ def bundle(args):
     name = f"dora-study-{args.action}"
     if args.model:
         name += f"-{args.model}"
+    if args.rank == 32:
+        name += "-r32"
     if args.smoke:
         name += "-smoke"
     if args.name_suffix:
@@ -143,11 +153,20 @@ def bundle(args):
                 "competition_sources": [], "kernel_sources": args.input_kernel, "model_sources": []}
     job = {"commit": commit, "archive_sha256": sha256(archive).hexdigest(), "action": args.action,
            "inputs": args.input_kernel, "model": args.model, "smoke": args.smoke, "tasks": args.tasks,
+           "rank": (args.rank or 16) if args.action == "reproduction" else None,
            "resume": args.resume, "placement": args.placement, "budget_seconds": args.budget_seconds,
            "verified_mirror": args.verified_mirror,
            "batch_size": args.batch_size,
            "precision": args.precision or {"train": "nf4", "self-eval": "nf4", "reproduction": "fp16"}.get(args.action)}
-    script = f"JOB = {job!r}\nSOURCE_ARCHIVE = {b64encode(archive).decode('ascii')!r}\n\n" + RUNNER
+    archive_lines = "\n".join(f"    {line!r}" for line in wrap(b64encode(archive).decode("ascii"), width=96))
+    script = (
+        '"""Evaluate or train DoRA on Kaggle. Read the job settings and main() first."""\n\n'
+        f"# %% Job settings\nJOB = {pformat(job, sort_dicts=False)}\n\n"
+        f"# %% Run this job\ndef main():\n{indent(RUNNER.strip(), '    ')}\n\n"
+        "# %% Embedded Git snapshot for the Kaggle worker\n"
+        f"SOURCE_ARCHIVE = (\n{archive_lines}\n)\n\n"
+        'if __name__ == "__main__":\n    main()\n'
+    )
     args.output.mkdir(parents=True, exist_ok=False)
     (args.output / settings["code_file"]).write_text(script, encoding="utf-8")
     (args.output / "kernel-metadata.json").write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
@@ -159,6 +178,7 @@ def main():
     parser.add_argument("--owner", required=True)
     parser.add_argument("--action", choices=("reproduction", "train", "self-eval", "report"), required=True)
     parser.add_argument("--model", choices=MODELS)
+    parser.add_argument("--rank", type=int, choices=OFFICIAL_RANKS, help="Rank of the released DoRA adapter")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--revision", default="HEAD")
     parser.add_argument("--name-suffix")
@@ -178,6 +198,8 @@ def main():
         parser.error("An input notebook must use owner/slug format")
     if (args.action == "report") == bool(args.model):
         parser.error("Provide a model for GPU actions only")
+    if args.rank is not None and args.action != "reproduction":
+        parser.error("--rank selects a released adapter for reproduction")
     if args.resume and (not args.input_kernel or args.action != "train"):
         parser.error("Training resume needs a restored input notebook")
     if args.action == "self-eval" and not args.input_kernel:

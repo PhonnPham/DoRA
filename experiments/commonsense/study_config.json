@@ -17,6 +17,22 @@
       "alpha": 32
     }
   },
+  "official_adapters_r32": {
+    "llama2-7b": {
+      "subfolder": "llama_dora_commonsense_checkpoints/LLama2-7B/dora_r32",
+      "config_sha256": "4285dcca978ee24f68a4d4898b2e4baaedd726c710785ef0513e4d754c7a5315",
+      "weights_sha256": "4dc231bf296bea36fe700d50bd6ee259eba3d3595a0255beb1ffc97bdcdf0d6a",
+      "rank": 32,
+      "alpha": 64
+    },
+    "llama3-8b": {
+      "subfolder": "llama_dora_commonsense_checkpoints/LLama3-8B/dora_r32",
+      "config_sha256": "541a194e528ab5dd89fa08c0a6b49d6d13912b0057cfe3d3f06e47fb710f162e",
+      "weights_sha256": "bcadf51315854cdd1840b5f8ede293102b011fece0b87a7b97aa3b1870b10886",
+      "rank": 32,
+      "alpha": 64
+    }
+  },
   "native_train": {
     "boolq": {
       "path": "dataset/boolq/train.json",

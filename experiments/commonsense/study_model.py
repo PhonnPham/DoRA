@@ -15,7 +15,7 @@ from transformers.utils.import_utils import check_torch_load_is_safe
 from .cases import INPUTS
 from .prepare_data import sha256
 from .runtime import environment
-from .study import CONFIG, MODELS, model_spec
+from .study import CONFIG, MODELS, OFFICIAL_RANKS, model_spec
 from .study_verified_base import base_distribution, verified_snapshot
 
 
@@ -83,8 +83,11 @@ def load_base(model_key, precision, placement="single"):
     return model, tokenizer
 
 
-def official_files(model_key, folder=None):
-    entry = CONFIG["official_adapters"][model_key]
+def official_files(model_key, folder=None, *, rank=16):
+    if rank not in OFFICIAL_RANKS:
+        raise ValueError(f"Unsupported official DoRA rank: {rank}")
+    adapters = CONFIG["official_adapters"] if rank == 16 else CONFIG["official_adapters_r32"]
+    entry = adapters[model_key]
 
     def locate(name):
         if folder is not None:
@@ -170,8 +173,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", choices=MODELS, required=True)
     parser.add_argument("--official-dir", type=Path)
+    parser.add_argument("--rank", type=int, choices=OFFICIAL_RANKS, default=16)
     args = parser.parse_args()
-    _, source = official_files(args.model, args.official_dir)
+    _, source = official_files(args.model, args.official_dir, rank=args.rank)
     print(json.dumps(source, indent=2))
 
 

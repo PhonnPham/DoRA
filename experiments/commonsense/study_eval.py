@@ -15,7 +15,7 @@ from .cases import INPUTS
 from .data import CommonsenseData, answer_from_response, instruction_prompt
 from .prepare_data import sha256
 from .runtime import positive_int, write_json
-from .study import CONFIG, DEFAULT_DATA, DEFAULT_STUDY, EXPERIMENTS, MODELS, TASKS, locked_run, model_spec
+from .study import CONFIG, DEFAULT_DATA, DEFAULT_STUDY, EXPERIMENTS, MODELS, OFFICIAL_RANKS, TASKS, locked_run, model_spec
 from .study_model import load_base, load_official_adapter, logical_parameter_counts, memory_peaks, official_files, record_environment, reset_memory_tracking
 from .study_verified_base import base_distribution
 
@@ -36,7 +36,7 @@ def predict_batch(model, tokenizer, instructions, protocol):
 
 def adapter_source(args):
     if args.experiment == "reproduction":
-        return official_files(args.model, args.official_dir)
+        return official_files(args.model, args.official_dir, rank=args.rank or 16)
     training = args.training_run
     result = json.loads((training / "training.json").read_bytes())
     if (result["experiment"], result["model"], result["status"], result["scope"]) != (
@@ -202,6 +202,7 @@ def main():
     parser.add_argument("--data-dir", type=Path, default=DEFAULT_DATA)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--official-dir", type=Path)
+    parser.add_argument("--rank", type=int, choices=OFFICIAL_RANKS, help="Rank of the released DoRA adapter")
     parser.add_argument("--training-run", type=Path)
     parser.add_argument("--precision", choices=("fp16", "nf4"))
     parser.add_argument("--placement", choices=("single", "balanced"), default="single")
@@ -215,9 +216,12 @@ def main():
         parser.error("Provide each evaluation task once")
     if (args.experiment == "self_training") != bool(args.training_run) or (args.training_run and args.official_dir):
         parser.error("Provide --training-run only for self_training and --official-dir only for reproduction")
+    if args.rank is not None and args.experiment != "reproduction":
+        parser.error("--rank selects a released adapter for reproduction")
     args.precision = args.precision or ("nf4" if args.training_run else "fp16")
     suffix = "smoke" if args.smoke else "test"
-    output = args.output or DEFAULT_STUDY / args.experiment / args.model / suffix
+    experiment_folder = "reproduction_r32" if args.rank == 32 else args.experiment
+    output = args.output or DEFAULT_STUDY / experiment_folder / args.model / suffix
     with locked_run(output):
         execute(args, output)
 
