@@ -57,7 +57,8 @@ def read_measurement(root, experiment, model):
     if ((result["experiment"], result["model"], result["dataset_revision"]) !=
             (experiment, model, INPUTS["dataset"]["revision"]) or set(result["tasks"]) != set(TASKS)
             or protocol.get("limit_per_task") is not None or protocol.get("decode") != "generation"
-            or any(protocol.get(key) != value for key, value in CONFIG["evaluation"].items())):
+            or protocol.get("batch_size") not in (1, 2, 4, 8)
+            or any(protocol.get(key) != value for key, value in CONFIG["evaluation"].items() if key != "batch_size")):
         raise ValueError(f"Unexpected evaluation identity: {folder}")
     for task in TASKS:
         metrics = result["tasks"][task]
@@ -97,6 +98,7 @@ def collect(root):
                 row.update(rank=measurement["rank"], status="complete", **scores, avg4=avg4,
                            delta_avg4_pp=avg4 - ref["avg4"], comparator=f"{ref['method']} r{ref['rank']} (Paper)",
                            precision=measurement["precision"], placement=measurement["placement"],
+                           eval_batch_size=measurement["protocol"]["batch_size"],
                            params_pct=100 * measurement["adapter_params"] / measurement["total_params"],
                            trainable_params=measurement["adapter_params"], adapter_bytes=measurement["adapter_bytes"],
                            evaluation_seconds=measurement["evaluation_seconds"], training_seconds=trained.get("training_seconds"),
@@ -155,7 +157,8 @@ def draw_figures(output, rows):
 
 
 def render_html(output, summary, details):
-    comparison = [[MODEL_LABELS[row["model"]], label(row), row.get("precision", "—"), number(row.get("params_pct")),
+    comparison = [[MODEL_LABELS[row["model"]], label(row), row.get("precision", "—"), row.get("eval_batch_size", "—"),
+                   number(row.get("params_pct")),
                    *(number(row.get(key)) for key in TASK_COLUMNS), number(row.get("avg4")),
                    number(row.get("delta_avg4_pp")), row.get("comparator", "—"), row["status"]] for row in summary]
     benchmark = [[MODEL_LABELS[row["model"]], row["source"], DISPLAY_TASKS[row["task"]], row["count"], row["invalid"],
@@ -176,14 +179,14 @@ trên LLaMA2-7B và LLaMA3-8B. <a href="https://arxiv.org/html/2402.09353v6#S5.T
 <section><h2>2. Phương pháp</h2><p>Giữ toàn bộ bốn split đã ghim. Accuracy tính lỗi parse trong mẫu số.
 Trung bình lấy đồng trọng số bốn bộ. Mỗi adapter QDoRA khởi tạo mới trên base NF4 và dùng cùng mẫu 5.000 dòng.</p></section>
 <section><h2>3. Kết quả</h2><p>Hoàn tất {finished}/4 lượt chấm đầy đủ. Dấu — thể hiện chưa có số đo hoặc không áp dụng.</p>
-{table(['Model', 'Cấu hình', 'Precision', 'Params (%)', *(DISPLAY_TASKS[key] for key in TASK_COLUMNS), 'TB (4)', 'Δ TB', 'Mốc Δ', 'Trạng thái'], comparison)}
+{table(['Model', 'Cấu hình', 'Precision', 'Batch chấm', 'Params (%)', *(DISPLAY_TASKS[key] for key in TASK_COLUMNS), 'TB (4)', 'Δ TB', 'Mốc Δ', 'Trạng thái'], comparison)}
 {table(['Model', 'Nguồn', 'Benchmark', 'Số câu', 'Sai parse', 'Nhóm (%)', 'Bài báo (%)', 'Δ (điểm %)'], benchmark)}
 {table(['Model', 'Cấu hình', 'Train (s)', 'Chấm (s)', 'Loss cuối', 'Token/s', 'Số tham số adapter', 'Adapter (byte)', 'Peak train/GPU (byte)', 'Peak chấm/GPU (byte)'], timing)}
 {figure(output, 'accuracy.svg', 'Accuracy trên từng benchmark và trung bình bốn bộ')}
 {figure(output, 'parameters.svg', 'Tỷ lệ tham số adapter')}
 {figure(output, 'time.svg', 'Thời gian đã đo')}
 </section><section><h2>4. Thảo luận</h2><p>Chênh lệch Experiment 1 dùng DoRA paper cùng rank. Lượt reproduction
-ở NF4 là đánh giá với precision điều chỉnh. Chênh lệch
+ở NF4 là đánh giá với precision điều chỉnh. Batch chấm lớn hơn một là thay đổi so với mã tác giả. Chênh lệch
 Experiment 2 dùng LoRA paper làm mốc tham chiếu. QDoRA 5K dùng khác dữ liệu huấn luyện, số epoch và precision,
 nên phép đối chiếu này chưa xác định ảnh hưởng riêng của phương pháp trong cùng điều kiện.</p></section>
 </main></body></html>
@@ -204,7 +207,7 @@ def main():
         if "avg4" in row:
             row["avg4"] = rounded(row["avg4"])
     csv_export(args.output / "comparison.csv", csv_rows, ("model", "method", "rank", "source", "status", "precision",
-               "placement", "params_pct", *TASK_COLUMNS, "avg4", "delta_avg4_pp", "comparator", "trainable_params",
+               "placement", "eval_batch_size", "params_pct", *TASK_COLUMNS, "avg4", "delta_avg4_pp", "comparator", "trainable_params",
                "adapter_bytes", "evaluation_seconds", "training_seconds", "last_loss", "tokens_per_second",
                "eval_peak_vram", "train_peak_vram"))
     csv_export(args.output / "benchmarks.csv", details, ("model", "source", "task", "rank", "count", "expected", "correct",

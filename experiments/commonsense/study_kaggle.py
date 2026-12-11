@@ -120,7 +120,7 @@ else:
         if JOB["tasks"]:
             extra.extend(["--tasks", *JOB["tasks"]])
         run("experiments.commonsense.study_eval", *common, "--experiment", experiment, "--output", output,
-            "--precision", JOB["precision"], "--placement", JOB["placement"], *extra)
+            "--precision", JOB["precision"], "--placement", JOB["placement"], "--batch-size", JOB["batch_size"], *extra)
 '''
 
 
@@ -143,6 +143,7 @@ def bundle(args):
            "inputs": args.input_kernel, "model": args.model, "smoke": args.smoke, "tasks": args.tasks,
            "resume": args.resume, "placement": args.placement, "budget_seconds": args.budget_seconds,
            "verified_mirror": args.verified_mirror,
+           "batch_size": args.batch_size,
            "precision": args.precision or {"train": "nf4", "self-eval": "nf4", "reproduction": "fp16"}.get(args.action)}
     script = f"JOB = {job!r}\nSOURCE_ARCHIVE = {b64encode(archive).decode('ascii')!r}\n\n" + RUNNER
     args.output.mkdir(parents=True, exist_ok=False)
@@ -167,6 +168,7 @@ def main():
     parser.add_argument("--placement", choices=("single", "balanced"), default="single")
     parser.add_argument("--budget-seconds", type=int, default=36000)
     parser.add_argument("--verified-mirror", action="store_true")
+    parser.add_argument("--batch-size", type=int, choices=(1, 2, 4, 8), default=1)
     args = parser.parse_args()
     if not re.fullmatch(r"[a-z0-9_-]+", args.owner) or (args.name_suffix and not re.fullmatch(r"[a-z0-9-]+", args.name_suffix)):
         parser.error("Use lowercase Kaggle slugs for --owner and --name-suffix")
@@ -180,7 +182,7 @@ def main():
         parser.error("Self-training evaluation requires a training output notebook")
     if args.tasks and args.action not in {"reproduction", "self-eval"}:
         parser.error("Task selection is for evaluation only")
-    if args.action in {"train", "report"} and (args.precision or args.placement != "single"):
+    if args.action in {"train", "report"} and (args.precision or args.placement != "single" or args.batch_size != 1):
         parser.error("Precision and placement overrides are for evaluation only")
     if (args.smoke and args.action == "report") or args.budget_seconds <= 0:
         parser.error("Provide a positive budget and use smoke mode for GPU actions only")
