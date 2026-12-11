@@ -8,8 +8,10 @@ Lượt đầu theo workflow dùng LLaMA2-7B, DoRA rank 32 và tám bộ chấm 
 | --- | --- | --- |
 | `yahma/llama-7b-hf` | Metadata của tokenizer và shard đầu trả về ở revision đã ghim. Đây là repo trong script tác giả. | 12,55 GiB |
 | `huggyllama/llama-13b` | Metadata của tokenizer và shard đầu trả về. Đây là checkpoint ứng viên vì các script tham chiếu đã kiểm tra chưa xác định repo 13B. Cần xác nhận nguồn trước lượt tái lập 13B chính thức. | 24,24 GiB |
-| `meta-llama/Llama-2-7b-hf` | Metadata repo có revision. Tokenizer và shard đầu trả HTTP 401 khi truy cập ẩn danh. | 12,55 GiB |
-| `meta-llama/Meta-Llama-3-8B` | Metadata repo có revision. Tokenizer và shard đầu trả HTTP 401 khi truy cập ẩn danh. | 14,96 GiB |
+| `meta-llama/Llama-2-7b-hf` | Tokenizer và shard đầu trả `403 GatedRepo` khi dùng token đọc hợp lệ ngày 11/12/2026. Tài khoản cần được cấp quyền. | 12,55 GiB |
+| `meta-llama/Meta-Llama-3-8B` | Tokenizer và shard đầu trả `403 GatedRepo` khi dùng token đọc hợp lệ ngày 11/12/2026. Tài khoản cần được cấp quyền. | 14,96 GiB |
+
+Yêu cầu quyền từ trang model bằng tài khoản Hugging Face sẽ chạy thí nghiệm. Sau khi quyền được duyệt, dùng token đọc của tài khoản đó làm secret `HF_TOKEN` trong notebook riêng tư. [LLaMA2-7B](https://huggingface.co/meta-llama/Llama-2-7b-hf) · [LLaMA3-8B](https://huggingface.co/meta-llama/Meta-Llama-3-8B) · [Quyền truy cập model](https://huggingface.co/docs/hub/models-gated)
 
 Máy kiểm tra dùng macOS Intel, RAM 16 GiB, AMD Radeon R9 M370X 2 GiB VRAM và còn khoảng 4,1 GiB đĩa trống khi kiểm tra. Python 3.11.6 và PyTorch 2.2.2, MPS được PyTorch nhận diện, CUDA không khả dụng và Transformers chưa cài. Với cặp PyTorch 2.2.2 và NumPy 2.4.6 hiện tại, PyTorch báo cảnh báo tương thích NumPy. Kích thước trong bảng là trọng số trên đĩa. Lượt huấn luyện cần quyền tải checkpoint và đo peak VRAM trên máy CUDA.
 

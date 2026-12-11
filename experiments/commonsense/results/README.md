@@ -24,7 +24,7 @@ Các lượt trên kiểm tra toàn tuyến huấn luyện, chọn adapter theo 
 | Bảng 15 và Hình 5 | Quét rank LoRA/DoRA, CSV accuracy và SVG theo rank | Chưa chạy |
 | Hình 3 và 8 | Độ lớn và hướng Q/K/V theo tầng từ trọng số đã gộp | Chưa chạy |
 
-Lệnh chạy LLaMA2-7B rank 32 đã được thử trên máy này và dừng tại kiểm tra CUDA. Hugging Face trả HTTP 401 cho shard đã ghim của LLaMA2-7B và LLaMA3-8B. LLaMA-13B đang dùng thông tin checkpoint ứng viên trong manifest. Nguồn tham chiếu cho các bảng là DoRA v6. [Bài báo gốc](https://arxiv.org/html/2402.09353v6)
+Lệnh chạy LLaMA2-7B rank 32 đã được thử trên máy này và dừng tại kiểm tra CUDA. Hai model Meta trả HTTP 401 khi truy cập ẩn danh. Kiểm tra tiếp ngày 11/12/2026 với token đọc xác thực thành công, nhưng tokenizer và shard đầu của cả hai model đều trả `403 GatedRepo` vì tài khoản chưa được cấp quyền. LLaMA-13B đang dùng thông tin checkpoint ứng viên trong manifest. Nguồn tham chiếu cho các bảng là DoRA v6. [Bài báo gốc](https://arxiv.org/html/2402.09353v6)
 
 ## Pilot CUDA trên Kaggle
 
@@ -56,3 +56,31 @@ bao gồm chi phí chọn và lưu checkpoint cuối lượt, nên dùng để d
 - [Cấu hình, log và kết quả từng benchmark](kaggle-llama7-preflight.json)
 - [Dự đoán theo ID](kaggle-llama7-preflight-predictions.jsonl)
 - [Notebook Kaggle](https://www.kaggle.com/code/vnphnphm/dora-table1-llama-7b-dora-r32-preflight-7f02f8e)
+
+## Lượt chạy lại LLaMA-7B rank 32
+
+Mã `24edda3` chạy trên một Tesla T4 với cùng checkpoint, rank 32, α = 64, FP16, batch hiệu dụng 16,
+micro-batch 1, LR 1e−4 và giao thức chấm của lượt trước. Tăng tập con lên 192 train, 16 dev và
+12 test mỗi benchmark. Trong 12 bước thử, 9 bước cập nhật với LR dương, một bước warmup có LR bằng 0,
+và GradScaler bỏ qua hai bước. Dev loss cuối là 2,1499. Huấn luyện mất 239,7 giây, chấm mất 262,5 giây,
+và peak CUDA allocation là 13,80 GiB.
+
+| Bộ dữ liệu | Đúng / 12 | Sai định dạng / 12 |
+| --- | ---: | ---: |
+| BoolQ | 6 | 0 |
+| PIQA | 1 | 11 |
+| SIQA | 2 | 7 |
+| HellaSwag | 0 | 12 |
+| WinoGrande | 7 | 0 |
+| ARC-e | 0 | 4 |
+| ARC-c | 1 | 8 |
+| OBQA | 2 | 2 |
+| Tổng trên 96 mẫu | 19 | 44 |
+
+Accuracy trung bình tám bộ là 19,79%. Trên đúng 32 mẫu chấm chung, số đáp án đúng giảm từ 5 xuống 3,
+còn số phản hồi sai định dạng giảm từ 19 xuống 14. Các lượt dùng tập con và lịch huấn luyện rút gọn,
+nên báo cáo Bảng 1 giữ trạng thái `adjusted_comparison`.
+
+- [Cấu hình, log, số điểm và phép đo ΔM/ΔD](kaggle-llama7-extended.json)
+- [Dự đoán theo ID](kaggle-llama7-extended-predictions.jsonl)
+- [Notebook Kaggle](https://www.kaggle.com/code/vnphnphm/dora-table1-llama-7b-dora-r32-extended)
