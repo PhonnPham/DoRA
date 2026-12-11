@@ -9,6 +9,7 @@ import re
 from .cases import INPUTS, TASKS
 from .matrix import REFERENCE
 from .prepare_data import REPO_ROOT
+from .report_html import write_html
 
 
 def save_csv(path, rows):
@@ -134,6 +135,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runs-dir", type=Path, default=REPO_ROOT / "runs/commonsense")
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--html", action="store_true", help="Write an offline IMRaD report")
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=False)
     runs = test_reports(args.runs_dir)
@@ -141,8 +143,10 @@ def main():
     for run in runs:
         if run["case"] not in by_case or (full_protocol(run) and run["scope"] == "paper"):
             by_case[run["case"]] = run
+    tables = {}
     for table, references in REFERENCE["tables"].items():
         compared = [compare(row, by_case.get(row["case"])) for row in references]
+        tables[table] = compared
         save_csv(args.output / f"table{table}.csv", compared)
         if table == "15":
             plot_rank(args.output, compared)
@@ -159,6 +163,8 @@ def main():
             })
     save_csv(args.output / "run_scores.csv", run_scores)
     weight_plots(args.output, runs)
+    if args.html:
+        write_html(args.output, tables, runs)
     print(f"Reports: {args.output} ({len(runs)} completed test runs)", flush=True)
 
 

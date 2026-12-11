@@ -8,8 +8,8 @@ Lượt đầu theo workflow dùng LLaMA2-7B, DoRA rank 32 và tám bộ chấm 
 | --- | --- | --- |
 | `yahma/llama-7b-hf` | Metadata của tokenizer và shard đầu trả về ở revision đã ghim. Đây là repo trong script tác giả. | 12,55 GiB |
 | `huggyllama/llama-13b` | Metadata của tokenizer và shard đầu trả về. Đây là checkpoint ứng viên vì các script tham chiếu đã kiểm tra chưa xác định repo 13B. Cần xác nhận nguồn trước lượt tái lập 13B chính thức. | 24,24 GiB |
-| `meta-llama/Llama-2-7b-hf` | Tokenizer và shard đầu trả `403 GatedRepo` khi dùng token đọc hợp lệ ngày 11/12/2026. Tài khoản cần được cấp quyền. | 12,55 GiB |
-| `meta-llama/Meta-Llama-3-8B` | Tokenizer và shard đầu trả `403 GatedRepo` khi dùng token đọc hợp lệ ngày 11/12/2026. Tài khoản cần được cấp quyền. | 14,96 GiB |
+| `meta-llama/Llama-2-7b-hf` | Tokenizer và hai shard có phản hồi cho phép tải bằng token đọc tại revision ghim, kiểm tra lại ngày 11/12/2026. | 12,55 GiB |
+| `meta-llama/Meta-Llama-3-8B` | Tokenizer và bốn shard có phản hồi cho phép tải bằng token đọc tại revision ghim, kiểm tra lại ngày 11/12/2026. | 14,96 GiB |
 
 Yêu cầu quyền từ trang model bằng tài khoản Hugging Face sẽ chạy thí nghiệm. Sau khi quyền được duyệt, dùng token đọc của tài khoản đó làm secret `HF_TOKEN` trong notebook riêng tư. [LLaMA2-7B](https://huggingface.co/meta-llama/Llama-2-7b-hf) · [LLaMA3-8B](https://huggingface.co/meta-llama/Meta-Llama-3-8B) · [Quyền truy cập model](https://huggingface.co/docs/hub/models-gated)
 
@@ -57,8 +57,10 @@ Nếu phải điều chỉnh micro-batch, dùng `--micro-batch-size` và giữ b
 ```sh
 python -m experiments.commonsense.matrix --table 1 --execute
 python -m experiments.commonsense.matrix --table 6 7 15 --execute
-python -m experiments.commonsense.report --output runs/commonsense/report
+python -m experiments.commonsense.report --output runs/commonsense/report --html
 ```
+
+`--html` xuất `report.html` tự chứa theo cấu trúc IMRaD cùng các bảng CSV và hình. Báo cáo ghi tiến độ theo tập test đầy đủ và chỉ tính chênh lệch trực tiếp ở lượt đúng cấu hình.
 
 - **Bảng 1:** DoRA và DoRA† trên bốn backbone, cùng các lượt LoRA. Các baseline từ Hu và cộng sự ở LLaMA-7B/13B giữ nguyên nguồn. Lượt LoRA của nhóm trên hai backbone này được xếp vào `baseline-comparison`. Với LLaMA-13B, checkpoint ứng viên và thông tin nguồn nằm trong mục kiểm tra ở trên.
 - **Bảng 6:** DoRA chuẩn trên Q/K/V/Up/Down và bản chỉ cập nhật hướng ở Q/K/V, học thêm độ lớn trên O/Gate/Up/Down. Lượt QKV LLaMA-7B lấy LR 2e−4 từ script ablation. Lượt 13B dùng checkpoint ứng viên. [Script QKV](https://raw.githubusercontent.com/NVlabs/DoRA/7e2f10abbe8efe212c8fca1d983ae1d04ef13a18/commonsense_reasoning/llama_7B_Dora_qkv.sh)
