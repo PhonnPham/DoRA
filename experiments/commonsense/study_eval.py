@@ -105,6 +105,8 @@ def execute(args, output):
                 "dataset_revision": dataset.spec["revision"], "split_sha256": sha256(args.data_dir / "splits.json"),
                 "protocol": protocol, "precision": args.precision, "placement": args.placement, "chunk_size": args.chunk_size,
                 "upstream_evaluator_revision": INPUTS["reference_code_revision"]}
+    if args.training_run and (source["training"]["split_sha256"], source["training"]["base"]) != (identity["split_sha256"], spec):
+        raise ValueError("Evaluation must use the base revision and split recorded by QDoRA training")
     config_path = output / "run_config.json"
     previous = json.loads(config_path.read_bytes()) if config_path.exists() else None
     if previous is not None and previous != identity:
