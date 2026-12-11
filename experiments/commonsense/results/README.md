@@ -105,3 +105,34 @@ tham số và dùng peak 13,31 GiB. DoRA rank 32 học 56,98 triệu tham số v
 - [Cấu hình, log và kết quả](paired/summary.json)
 - [480 dự đoán theo ID](paired/predictions.jsonl)
 - [Notebook Kaggle](https://www.kaggle.com/code/vnphnphm/dora-llama-7b-paired-comparison)
+
+## Lượt cải tiến trên BoolQ, PIQA và ARC-e
+
+Hai phiên Kaggle mất tổng cộng 98,81 phút. Bảy cấu hình dùng chung 40 câu mỗi bộ, với 60 câu chung
+để đối chiếu lại lượt 20 bước. Kiểm tra tokenizer trên 320 mẫu cũ phát hiện 49 mẫu mất toàn bộ đáp án
+sau cutoff 256. Token đáp án và EOS chiếm khoảng 4,82% token tính loss. DoRA rank 16 cũ sinh `answer1`
+cho 20/20 câu ARC-e, dù cả 20 phản hồi đều qua parser.
+
+| DoRA | Bước thử | BoolQ | PIQA | ARC-e | TB 3 bộ | TB cùng 3 bộ trong Bảng 15 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Rank 32, loss toàn chuỗi | 56 | 67,50% | 75,00% | 17,50% | 53,33% | 78,33% |
+| Rank 32, loss đáp án | 56 | 40,00% | 52,50% | 10,00% | 34,17% | 78,33% |
+| Rank 4, loss đáp án | 56 | 60,00% | 52,50% | 30,00% | 47,50% | 57,40% |
+| Rank 8, loss đáp án | 56 | 57,50% | 52,50% | 27,50% | 45,83% | 77,73% |
+| Rank 4, loss toàn chuỗi | 56 | 57,50% | 62,50% | 12,50% | 44,17% | 57,40% |
+| Rank 8, loss toàn chuỗi | 56 | 55,00% | 57,50% | 12,50% | 41,67% | 77,73% |
+| Rank 32, loss toàn chuỗi | 96 | 67,50% | 60,00% | 22,50% | 50,00% | 78,33% |
+
+Rank 32 dùng loss toàn chuỗi và 56 bước đạt điểm trung bình cao nhất. Trên 60 câu chung, lượt này đúng
+32/60 câu, so với 26/60 của lượt 20 bước. Chênh lệch +10,00 điểm phần trăm có khoảng bootstrap 95% từ
+−5,00 đến 25,00. Cặp rank 32 cùng 56 bước cho thấy chỉ tính loss đáp án làm giảm 19,17 điểm phần trăm,
+với khoảng từ −30,83 đến −8,33. Lượt đó sinh `solution2` ở 40/40 câu PIQA và `answer1` ở 39/40 câu ARC-e.
+Cả hai cấu hình rank 32 sinh phản hồi hợp lệ ở cả 120 câu.
+
+Tăng lên 96 bước nâng ARC-e từ 7 lên 9 câu đúng nhưng giảm PIQA từ 30 xuống 24. ARC-e còn khoảng cách
+lớn so với mốc 81,9% của rank 32 trong bài báo. [Bảng 15 DoRA v6](https://arxiv.org/html/2402.09353v6#A1.T15)
+
+- [Báo cáo HTML với 21 đối chiếu trực tiếp theo benchmark](focused/report.html)
+- [Cấu hình, log và thống kê ghép cặp](focused/summary.json)
+- [840 dự đoán theo ID](focused/predictions.jsonl)
+- [Notebook đợt đầu](https://www.kaggle.com/code/vnphnphm/dora-llama-7b-focused-ranks) · [Notebook đợt tiếp theo](https://www.kaggle.com/code/vnphnphm/dora-llama-7b-follow-up)

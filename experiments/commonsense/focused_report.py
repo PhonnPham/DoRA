@@ -77,17 +77,26 @@ def render_report(records, rows, pairs, audit, url, seconds, follow_up_url=None)
                f"{pair['only_left_correct']} / {pair['only_right_correct']}"] for pair in pairs]
     improvements = [f"{LABELS[pair['left']]} thay đổi {number(pair['delta_pp'])} điểm phần trăm"
                     for pair in pairs if pair["right"] == "previous"]
+    full, answer, _, _ = FOCUSED_CASES
+    loss_pair = next(pair for pair in pairs if pair["left"] == answer and pair["right"] == full)
+    answer_piqa = next(row for row in rows if row["case"] == answer and row["task"] == "piqa")
+    answer_arc = next(row for row in rows if row["case"] == answer and row["task"] == "arc_e")
     answer_share = 100 * audit["previous_answer_tokens"] / audit["previous_supervised_tokens"]
     overlap = sum(audit["focus_test_overlaps_with_train_or_dev"].values())
     session = f"Phiên Kaggle mất {number(seconds / 60)} phút theo log. " if seconds is not None else ""
     follow_up = ""
     if follow_up_url:
         longer = records["focus-dora-r32-inputs-longer"]["run"]
+        long_arc = next(row for row in rows if row["case"] == longer["config"]["id"] and row["task"] == "arc_e")
+        short_arc = next(row for row in rows if row["case"] == full and row["task"] == "arc_e")
         follow_up = (
             f"<p>Đợt tiếp theo giữ loss toàn chuỗi cho rank 4 và 8 để đối chiếu với rank 32, dùng cùng 56 bước. "
             f"Lượt rank 32 dài hơn dùng {longer['train_rows']} mẫu train và {longer['optimizer_step_attempts']} bước. "
             f"Adapter được chọn theo dev loss ở bước {longer['best_step']}. Mã đợt này được ghim tại "
             f"<code>{escape(longer['environment']['commit'])}</code>. "
+            f"Trên cùng 40 câu ARC-e, lượt 56 bước đúng {short_arc['correct']} câu và lượt 96 bước đúng "
+            f"{long_arc['correct']} câu. Mốc bài báo trên toàn bộ ARC-e là {number(long_arc['paper_accuracy_pct'])}%. "
+            "Lượt dài thay đổi cả số mẫu train và lịch learning rate. "
             f'<a href="{escape(follow_up_url)}">Notebook đợt tiếp theo</a></p>'
         )
         session = f"Tổng thời lượng hai phiên Kaggle là {number(seconds / 60)} phút theo log. " if seconds else ""
@@ -132,6 +141,11 @@ DoRA rank 16 sinh cùng nhãn <code>answer1</code> cho cả 20 câu ARC-e, cho t
 <p>Trên 60 câu chung với lượt trước, {escape(' và '.join(improvements))}.
 Đối chiếu này phản ánh đồng thời thay đổi về số mẫu train, learning rate, cắt prompt và warmup.
 Cặp rank 32 mới giữ các yếu tố đó giống nhau để kiểm tra riêng loss đáp án.</p>
+<p>Ở rank 32, loss đáp án thay đổi accuracy {number(loss_pair['delta_pp'])} điểm phần trăm so với loss toàn chuỗi,
+với khoảng 95% từ {number(loss_pair['low_pp'])} đến {number(loss_pair['high_pp'])}.
+Lượt loss đáp án sinh <code>{escape(answer_piqa['top_prediction'])}</code> cho {answer_piqa['top_prediction_count']}
+câu PIQA và <code>{escape(answer_arc['top_prediction'])}</code> cho {answer_arc['top_prediction_count']} câu ARC-e,
+trên 40 câu mỗi bộ. Tần suất này cho thấy mô hình lặp lại một nhãn ngay cả khi phản hồi qua được parser.</p>
 {follow_up}
 </section>
 <p><a href="{escape(url)}">Notebook Kaggle</a></p>
@@ -173,7 +187,7 @@ def main():
     targets = [(full, "previous"), (answer, "previous"), (answer, full), (answer, rank4), (answer, rank8)]
     if args.follow_up_runs_dir:
         low4, longer, low8 = FOCUSED_FOLLOW_UP
-        targets += [(full, low4), (full, low8), (longer, full), (longer, "previous")]
+        targets += [(full, low4), (full, low8), (rank4, low4), (rank8, low8), (longer, full), (longer, "previous")]
     pairs = [compare_pair(left, right, predictions) for left, right in targets]
     rows = build_summary(records, predictions)
     audit = read_json(args.audit)

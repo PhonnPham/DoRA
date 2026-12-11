@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="vi"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DoRA trên BoolQ, PIQA và ARC-e</title>
+<style>
+body { max-width: 78rem; margin: auto; padding: 2rem 5vw; font: 16px/1.6 system-ui, sans-serif;
+       background: #f7f8fb; color: #172741; }
+h1, h2 { line-height: 1.2; }
+h2 { margin-top: 2.2rem; }
+.table { overflow-x: auto; border: 1px solid #d9e1ec; border-radius: .5rem; }
+table { border-collapse: collapse; width: 100%; background: white; }
+th, td { border-bottom: 1px solid #d9e1ec; padding: .55rem .75rem; text-align: left; }
+thead { background: #e9eef6; }
+td { white-space: nowrap; }
+figure { margin: 1rem 0; }
+img { max-width: 100%; height: auto; }
+a { color: #174d9e; }
+summary { cursor: pointer; }
+@media print { body { background: white; padding: 0; font-size: 10pt; }
+  th, td { padding: .2rem; white-space: normal; } tr, figure { break-inside: avoid; } }
+</style>
+<body><main>
+<h1>DoRA trên BoolQ, PIQA và ARC-e</h1>
+<section><h2>1. Giới thiệu</h2>
+<p>Thí nghiệm kiểm tra tác động của mục tiêu loss và rank trong giới hạn hai giờ. Chọn trước BoolQ, PIQA
+và ARC-e để bao phủ ba dạng nhãn. Các mốc rank 4, 8 và 32 lấy từ Bảng 15. Ba mốc rank 32 trùng hàng
+LLaMA-7B DoRA của Bảng 1. <a href="https://arxiv.org/html/2402.09353v6">DoRA v6</a></p></section>
+<section><h2>2. Phương pháp</h2>
+<p>Giữ checkpoint yahma/llama-7b-hf ở <code>cf33055e5df9cc533abd7ea4707bf727ca2ada75</code>, AdamW, batch hiệu dụng 16,
+dropout 0,05, cutoff 256, năm lớp đích và giải mã beam 4. Chọn LR 2e−4 theo script LLaMA-7B của tác giả.
+Cấu hình chuẩn của loạt chạy ngắn dùng 56 bước trên 896 train và 120 dev. Micro-batch 1, warmup 4 và α = 2 × rank.
+Mỗi bộ test dùng 40 câu cố định với seed 42, chấm bằng parser gốc.
+<a href="https://raw.githubusercontent.com/NVlabs/DoRA/7e2f10abbe8efe212c8fca1d983ae1d04ef13a18/commonsense_reasoning/llama_7B_Dora.sh">Script tác giả</a></p>
+<p>Cặp rank 32 nhận cùng token đầu vào. Khi prompt vượt cutoff, cả hai giữ phần đuôi để bảo toàn câu trả lời.
+Một nhánh tính loss toàn chuỗi, nhánh kia chỉ tính loss từ ranh giới câu trả lời. Hai rank thấp dùng cùng loss đáp án.
+Kiểm tra prompt sau chuẩn hóa ghi nhận 0 câu test trùng với train hoặc dev đã chọn.
+Mã chạy được ghim tại <code>627ff57550288a4694a8f1bd535a37c6c9a6be1f</code>.</p></section>
+<section><h2>3. Kết quả</h2>
+<p>Tổng thời lượng hai phiên Kaggle là 98,81 phút theo log. Mốc trung bình bài báo bên dưới được tính lại trên đúng ba benchmark được chọn. Tác giả chấm
+toàn bộ từng bộ. Kết quả nhóm dùng 40 câu mỗi bộ nên chênh lệch mang tính mô tả.</p>
+<div class="table" tabindex="0"><table><thead><tr><th scope="col">Cấu hình</th><th scope="col">TB nhóm (%)</th><th scope="col">TB bài báo (%)</th><th scope="col">Δ (điểm %)</th><th scope="col">Bước cập nhật</th><th scope="col">VRAM (GiB)</th><th scope="col">Train và chấm (phút)</th></tr></thead><tbody><tr><td>Rank 32 · loss toàn chuỗi</td><td>53,33</td><td>78,33</td><td>-25,00</td><td>55</td><td>13,81</td><td>20,75</td></tr><tr><td>Rank 32 · loss đáp án</td><td>34,17</td><td>78,33</td><td>-44,17</td><td>55</td><td>13,81</td><td>24,69</td></tr><tr><td>Rank 4 · loss đáp án</td><td>47,50</td><td>57,40</td><td>-9,90</td><td>55</td><td>12,99</td><td>20,50</td></tr><tr><td>Rank 8 · loss đáp án</td><td>45,83</td><td>77,73</td><td>-31,90</td><td>55</td><td>13,10</td><td>24,46</td></tr><tr><td>Rank 4 · loss toàn chuỗi</td><td>44,17</td><td>57,40</td><td>-13,23</td><td>55</td><td>12,99</td><td>22,13</td></tr><tr><td>Rank 32 · loss toàn chuỗi, 96 bước</td><td>50,00</td><td>78,33</td><td>-28,33</td><td>95</td><td>13,81</td><td>39,47</td></tr><tr><td>Rank 8 · loss toàn chuỗi</td><td>41,67</td><td>77,73</td><td>-36,07</td><td>55</td><td>13,10</td><td>21,02</td></tr></tbody></table></div>
+<h3>Đối chiếu trực tiếp từng benchmark</h3>
+<div class="table" tabindex="0"><table><thead><tr><th scope="col">Cấu hình</th><th scope="col">Bộ test</th><th scope="col">Đúng</th><th scope="col">Nhóm (%)</th><th scope="col">Bài báo (%)</th><th scope="col">Δ (điểm %)</th><th scope="col">Sai định dạng</th><th scope="col">Nhãn sinh nhiều nhất</th></tr></thead><tbody><tr><td>Rank 32 · loss toàn chuỗi</td><td>BoolQ</td><td>27/40</td><td>67,50</td><td>69,70</td><td>-2,20</td><td>0</td><td>true (28/40)</td></tr><tr><td>Rank 32 · loss toàn chuỗi</td><td>PIQA</td><td>30/40</td><td>75,00</td><td>83,40</td><td>-8,40</td><td>0</td><td>solution2 (21/40)</td></tr><tr><td>Rank 32 · loss toàn chuỗi</td><td>ARC-e</td><td>7/40</td><td>17,50</td><td>81,90</td><td>-64,40</td><td>0</td><td>answer1 (26/40)</td></tr><tr><td>Rank 32 · loss đáp án</td><td>BoolQ</td><td>16/40</td><td>40,00</td><td>69,70</td><td>-29,70</td><td>0</td><td>false (39/40)</td></tr><tr><td>Rank 32 · loss đáp án</td><td>PIQA</td><td>21/40</td><td>52,50</td><td>83,40</td><td>-30,90</td><td>0</td><td>solution2 (40/40)</td></tr><tr><td>Rank 32 · loss đáp án</td><td>ARC-e</td><td>4/40</td><td>10,00</td><td>81,90</td><td>-71,90</td><td>0</td><td>answer1 (39/40)</td></tr><tr><td>Rank 4 · loss đáp án</td><td>BoolQ</td><td>24/40</td><td>60,00</td><td>51,30</td><td>8,70</td><td>0</td><td>true (31/40)</td></tr><tr><td>Rank 4 · loss đáp án</td><td>PIQA</td><td>21/40</td><td>52,50</td><td>42,20</td><td>10,30</td><td>0</td><td>solution2 (40/40)</td></tr><tr><td>Rank 4 · loss đáp án</td><td>ARC-e</td><td>12/40</td><td>30,00</td><td>78,70</td><td>-48,70</td><td>0</td><td>answer3 (38/40)</td></tr><tr><td>Rank 8 · loss đáp án</td><td>BoolQ</td><td>23/40</td><td>57,50</td><td>69,90</td><td>-12,40</td><td>0</td><td>true (34/40)</td></tr><tr><td>Rank 8 · loss đáp án</td><td>PIQA</td><td>21/40</td><td>52,50</td><td>81,80</td><td>-29,30</td><td>0</td><td>solution2 (40/40)</td></tr><tr><td>Rank 8 · loss đáp án</td><td>ARC-e</td><td>11/40</td><td>27,50</td><td>81,50</td><td>-54,00</td><td>0</td><td>answer3 (36/40)</td></tr><tr><td>Rank 4 · loss toàn chuỗi</td><td>BoolQ</td><td>23/40</td><td>57,50</td><td>51,30</td><td>6,20</td><td>0</td><td>true (40/40)</td></tr><tr><td>Rank 4 · loss toàn chuỗi</td><td>PIQA</td><td>25/40</td><td>62,50</td><td>42,20</td><td>20,30</td><td>0</td><td>solution1 (32/40)</td></tr><tr><td>Rank 4 · loss toàn chuỗi</td><td>ARC-e</td><td>5/40</td><td>12,50</td><td>78,70</td><td>-66,20</td><td>0</td><td>answer1 (36/40)</td></tr><tr><td>Rank 32 · loss toàn chuỗi, 96 bước</td><td>BoolQ</td><td>27/40</td><td>67,50</td><td>69,70</td><td>-2,20</td><td>0</td><td>true (32/40)</td></tr><tr><td>Rank 32 · loss toàn chuỗi, 96 bước</td><td>PIQA</td><td>24/40</td><td>60,00</td><td>83,40</td><td>-23,40</td><td>0</td><td>solution1 (35/40)</td></tr><tr><td>Rank 32 · loss toàn chuỗi, 96 bước</td><td>ARC-e</td><td>9/40</td><td>22,50</td><td>81,90</td><td>-59,40</td><td>0</td><td>answer1 (26/40)</td></tr><tr><td>Rank 8 · loss toàn chuỗi</td><td>BoolQ</td><td>22/40</td><td>55,00</td><td>69,90</td><td>-14,90</td><td>0</td><td>true (37/40)</td></tr><tr><td>Rank 8 · loss toàn chuỗi</td><td>PIQA</td><td>23/40</td><td>57,50</td><td>81,80</td><td>-24,30</td><td>0</td><td>solution1 (20/40)</td></tr><tr><td>Rank 8 · loss toàn chuỗi</td><td>ARC-e</td><td>5/40</td><td>12,50</td><td>81,50</td><td>-69,00</td><td>0</td><td>answer1 (38/40)</td></tr></tbody></table></div>
+<h3>So sánh trên cùng câu hỏi</h3>
+<div class="table" tabindex="0"><table><thead><tr><th scope="col">Vế trái</th><th scope="col">Vế phải</th><th scope="col">Câu chung</th><th scope="col">Δ (điểm %)</th><th scope="col">Khoảng 95%</th><th scope="col">Chỉ trái đúng / chỉ phải đúng</th></tr></thead><tbody><tr><td>Rank 32 · loss toàn chuỗi</td><td>Rank 32 · lượt 20 bước</td><td>60</td><td>10,00</td><td>-5,00 đến 25,00</td><td>14 / 8</td></tr><tr><td>Rank 32 · loss đáp án</td><td>Rank 32 · lượt 20 bước</td><td>60</td><td>-6,67</td><td>-21,67 đến 8,33</td><td>10 / 14</td></tr><tr><td>Rank 32 · loss đáp án</td><td>Rank 32 · loss toàn chuỗi</td><td>120</td><td>-19,17</td><td>-30,83 đến -8,33</td><td>15 / 38</td></tr><tr><td>Rank 32 · loss đáp án</td><td>Rank 4 · loss đáp án</td><td>120</td><td>-13,33</td><td>-23,33 đến -3,33</td><td>14 / 30</td></tr><tr><td>Rank 32 · loss đáp án</td><td>Rank 8 · loss đáp án</td><td>120</td><td>-11,67</td><td>-21,67 đến -0,83</td><td>15 / 29</td></tr><tr><td>Rank 32 · loss toàn chuỗi</td><td>Rank 4 · loss toàn chuỗi</td><td>120</td><td>9,17</td><td>0,83 đến 17,50</td><td>20 / 9</td></tr><tr><td>Rank 32 · loss toàn chuỗi</td><td>Rank 8 · loss toàn chuỗi</td><td>120</td><td>11,67</td><td>5,00 đến 19,17</td><td>18 / 4</td></tr><tr><td>Rank 4 · loss đáp án</td><td>Rank 4 · loss toàn chuỗi</td><td>120</td><td>3,33</td><td>-8,33 đến 15,00</td><td>28 / 24</td></tr><tr><td>Rank 8 · loss đáp án</td><td>Rank 8 · loss toàn chuỗi</td><td>120</td><td>4,17</td><td>-5,00 đến 13,33</td><td>20 / 15</td></tr><tr><td>Rank 32 · loss toàn chuỗi, 96 bước</td><td>Rank 32 · loss toàn chuỗi</td><td>120</td><td>-3,33</td><td>-11,67 đến 5,00</td><td>11 / 15</td></tr><tr><td>Rank 32 · loss toàn chuỗi, 96 bước</td><td>Rank 32 · lượt 20 bước</td><td>60</td><td>6,67</td><td>-6,67 đến 21,67</td><td>12 / 8</td></tr></tbody></table></div>
+<p>Khoảng 95% tính bằng 5.000 lượt bootstrap ghép cặp, lấy mẫu trong từng benchmark.</p>
+</section>
+<section><h2>4. Thảo luận</h2>
+<p>Lượt cũ chỉ có 20 bước trên 320 mẫu, trong khi cấu hình đủ ba epoch cần khoảng 31.932 bước.
+Ở lượt cũ, khoảng 4,82% token tính loss thuộc phần đáp án và EOS theo ranh giới tokenizer.
+Cutoff 256 làm mất toàn bộ đáp án ở 49/320 mẫu.
+DoRA rank 16 sinh cùng nhãn <code>answer1</code> cho cả 20 câu ARC-e, cho thấy nhiều câu sai dù parser nhận được nhãn.</p>
+<p>Trên 60 câu chung với lượt trước, Rank 32 · loss toàn chuỗi thay đổi 10,00 điểm phần trăm và Rank 32 · loss đáp án thay đổi -6,67 điểm phần trăm và Rank 32 · loss toàn chuỗi, 96 bước thay đổi 6,67 điểm phần trăm.
+Đối chiếu này phản ánh đồng thời thay đổi về số mẫu train, learning rate, cắt prompt và warmup.
+Cặp rank 32 mới giữ các yếu tố đó giống nhau để kiểm tra riêng loss đáp án.</p>
+<p>Ở rank 32, loss đáp án thay đổi accuracy -19,17 điểm phần trăm so với loss toàn chuỗi,
+với khoảng 95% từ -30,83 đến -8,33.
+Lượt loss đáp án sinh <code>solution2</code> cho 40
+câu PIQA và <code>answer1</code> cho 39 câu ARC-e,
+trên 40 câu mỗi bộ. Tần suất này cho thấy mô hình lặp lại một nhãn ngay cả khi phản hồi qua được parser.</p>
+<p>Đợt tiếp theo giữ loss toàn chuỗi cho rank 4 và 8 để đối chiếu với rank 32, dùng cùng 56 bước. Lượt rank 32 dài hơn dùng 1536 mẫu train và 96 bước. Adapter được chọn theo dev loss ở bước 96. Mã đợt này được ghim tại <code>a45bb8e1192a54b4b69149bf27eba0b27d5fdf2c</code>. Trên cùng 40 câu ARC-e, lượt 56 bước đúng 7 câu và lượt 96 bước đúng 9 câu. Mốc bài báo trên toàn bộ ARC-e là 81,90%. Lượt dài thay đổi cả số mẫu train và lịch learning rate. <a href="https://www.kaggle.com/code/vnphnphm/dora-llama-7b-follow-up">Notebook đợt tiếp theo</a></p>
+</section>
+<p><a href="https://www.kaggle.com/code/vnphnphm/dora-llama-7b-focused-ranks">Notebook Kaggle</a></p>
+</main></body></html>
