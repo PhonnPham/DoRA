@@ -40,6 +40,8 @@ with ZipFile(io.BytesIO(base64.b64decode(SOURCE_ARCHIVE))) as archive:
     archive.extractall(repository)
 os.environ["DORA_SOURCE_COMMIT"] = JOB["commit"]
 os.environ["DORA_SOURCE_ARCHIVE_SHA256"] = JOB["archive_sha256"]
+os.environ["USE_TF"] = "0"
+os.environ["USE_FLAX"] = "0"
 
 if JOB["needs_hf_token"] and not os.environ.get("HF_TOKEN"):
     from kaggle_secrets import UserSecretsClient
