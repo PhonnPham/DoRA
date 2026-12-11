@@ -1,0 +1,128 @@
+[
+  {
+    "model": "llama2-7b",
+    "rank": 16,
+    "precision": "fp16",
+    "batch_size": 4,
+    "source_commit": "43d9bf5f5323a80ceeb0feb12ab506a49bcbd923",
+    "dataset_revision": "816657208af4db747803f87ba40a4c71383fed7a",
+    "adapter_sha256": "4ff4fd3f852d1886a096e214745d90f3867e189868b72ff371ca852859e7b73a",
+    "kaggle_kernel": "vnphnphm/dora-study-reproduction-llama2-7b-reprodu-6a19e014",
+    "tasks": [
+      {
+        "model": "llama2-7b",
+        "task": "boolq",
+        "count": 3270,
+        "correct": 2355,
+        "invalid": 0,
+        "accuracy_pct": 72.01834862385321,
+        "paper_accuracy_pct": 72.0,
+        "delta_pp": 0.018348623853214008,
+        "seconds": 1268.6043882649994,
+        "prediction_file_sha256": "a2c0b601dc13f6761ad5b6590a66326b2b7026d590316435757f935f9ad218a7"
+      },
+      {
+        "model": "llama2-7b",
+        "task": "piqa",
+        "count": 1838,
+        "correct": 1529,
+        "invalid": 0,
+        "accuracy_pct": 83.18824809575625,
+        "paper_accuracy_pct": 83.1,
+        "delta_pp": 0.08824809575625636,
+        "seconds": 2025.6036521479998,
+        "prediction_file_sha256": "aba886e4ec78d815848c3846a1658574233f8fc4177e757c52d568ae4802a48f"
+      },
+      {
+        "model": "llama2-7b",
+        "task": "arc_c",
+        "count": 1172,
+        "correct": 832,
+        "invalid": 0,
+        "accuracy_pct": 70.98976109215018,
+        "paper_accuracy_pct": 71.0,
+        "delta_pp": -0.010238907849824841,
+        "seconds": 1102.8543191109948,
+        "prediction_file_sha256": "d369e4a58f55abf752f98ffcfd5ad07bf65d7d7adac2a485023ffdc7de8192c0"
+      },
+      {
+        "model": "llama2-7b",
+        "task": "hellaswag",
+        "count": 10042,
+        "correct": 8945,
+        "invalid": 80,
+        "accuracy_pct": 89.07588129854611,
+        "paper_accuracy_pct": 89.1,
+        "delta_pp": -0.024118701453886615,
+        "seconds": 19828.264525882987,
+        "prediction_file_sha256": "dd9240ba7fbcce9986a500e8b1ef85c454a061f27846a0bd7e74da7442202460"
+      }
+    ],
+    "avg4": 78.81805977757644,
+    "paper_avg4": 78.8,
+    "delta_avg4_pp": 0.01805977757643973
+  },
+  {
+    "model": "llama3-8b",
+    "rank": 16,
+    "precision": "fp16",
+    "batch_size": 4,
+    "source_commit": "43d9bf5f5323a80ceeb0feb12ab506a49bcbd923",
+    "dataset_revision": "816657208af4db747803f87ba40a4c71383fed7a",
+    "adapter_sha256": "0ba2f6cb24fa2ac950d4c9820253ac35940d5a0fd40e84e1d9f9bdd1483877de",
+    "kaggle_kernel": "vnphnphm/dora-study-reproduction-llama3-8b-reprodu-88eaa9e7",
+    "tasks": [
+      {
+        "model": "llama3-8b",
+        "task": "boolq",
+        "count": 3270,
+        "correct": 2437,
+        "invalid": 0,
+        "accuracy_pct": 74.52599388379205,
+        "paper_accuracy_pct": 74.5,
+        "delta_pp": 0.025993883792054362,
+        "seconds": 1203.3460818409997,
+        "prediction_file_sha256": "e0676383fd96aa3546deac8543dd1c7983e90745979431d185ad18cc54edc641"
+      },
+      {
+        "model": "llama3-8b",
+        "task": "piqa",
+        "count": 1838,
+        "correct": 1630,
+        "invalid": 0,
+        "accuracy_pct": 88.68335146898804,
+        "paper_accuracy_pct": 88.8,
+        "delta_pp": -0.11664853101196115,
+        "seconds": 1274.9562855539998,
+        "prediction_file_sha256": "941551590231fc07d4a9f6ee2a3b94409656201510abff68253bc027b3223c27"
+      },
+      {
+        "model": "llama3-8b",
+        "task": "arc_c",
+        "count": 1172,
+        "correct": 926,
+        "invalid": 0,
+        "accuracy_pct": 79.01023890784982,
+        "paper_accuracy_pct": 79.1,
+        "delta_pp": -0.08976109215016947,
+        "seconds": 754.1449742870018,
+        "prediction_file_sha256": "ca7832a38a6f61f9490bdd0f7569381fb8e2cac9a0f2f0a23b3e2172db8ebcaf"
+      },
+      {
+        "model": "llama3-8b",
+        "task": "hellaswag",
+        "count": 10042,
+        "correct": 9587,
+        "invalid": 0,
+        "accuracy_pct": 95.4690300736905,
+        "paper_accuracy_pct": 95.5,
+        "delta_pp": -0.030969926309495577,
+        "seconds": 11930.752274589999,
+        "prediction_file_sha256": "ccbcbed2a13d4a0651f4960b794345b9d70c1598116fd371c8c3fc723c5439f2"
+      }
+    ],
+    "avg4": 84.4221535835801,
+    "paper_avg4": 84.475,
+    "delta_avg4_pp": -0.052846416419896514
+  }
+]
