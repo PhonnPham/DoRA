@@ -51,7 +51,7 @@ def read_measurement(root, experiment, model):
     if not path.exists():
         return None
     result = json.loads(path.read_bytes())
-    if (result["status"], result["scope"]) != ("complete", "full"):
+    if result["status"] not in {"partial", "complete"} or result["scope"] != "full":
         return None
     protocol = result["protocol"]
     if ((result["experiment"], result["model"], result["dataset_revision"]) !=
@@ -60,13 +60,23 @@ def read_measurement(root, experiment, model):
             or protocol.get("batch_size") not in (1, 2, 4, 8)
             or any(protocol.get(key) != value for key, value in CONFIG["evaluation"].items() if key != "batch_size")):
         raise ValueError(f"Unexpected evaluation identity: {folder}")
+    verified = {}
     for task in TASKS:
         metrics = result["tasks"][task]
         expected = INPUTS["dataset"]["tests"][task]["rows"]
+        if metrics["expected"] != expected or not 0 <= metrics["count"] <= expected:
+            raise ValueError(f"Evaluation count differs from the pinned split: {folder} / {task}")
+        if metrics["count"] < expected:
+            continue
         actual = verify_predictions(folder / "predictions" / f"{task}.jsonl", task, expected)
-        if metrics["count"] != expected or actual != (metrics["correct"], metrics["invalid"]):
+        if actual != (metrics["correct"], metrics["invalid"]):
             raise ValueError(f"Evaluation metrics differ from predictions: {folder} / {task}")
-        metrics["accuracy_pct"] = 100 * actual[0] / expected
+        verified[task] = {**metrics, "accuracy_pct": 100 * actual[0] / expected}
+    if (len(verified) == len(TASKS)) != (result["status"] == "complete"):
+        raise ValueError(f"Evaluation status differs from the verified splits: {folder}")
+    if not verified:
+        return None
+    result["tasks"] = verified
     return result
 
 
@@ -94,9 +104,8 @@ def collect(root):
                 if experiment == "reproduction" and ref["rank"] != rank:
                     summary.append(ref)
                 scores = {task: value["accuracy_pct"] for task, value in measurement["tasks"].items()}
-                avg4 = mean(scores.values())
-                row.update(rank=measurement["rank"], status="complete", **scores, avg4=avg4,
-                           delta_avg4_pp=avg4 - ref["avg4"], comparator=f"{ref['method']} r{ref['rank']} (Paper)",
+                row.update(rank=measurement["rank"], status=measurement["status"], **scores,
+                           comparator=f"{ref['method']} r{ref['rank']} (Paper)",
                            precision=measurement["precision"], placement=measurement["placement"],
                            eval_batch_size=measurement["protocol"]["batch_size"],
                            params_pct=100 * measurement["adapter_params"] / measurement["total_params"],
@@ -105,6 +114,9 @@ def collect(root):
                            last_loss=trained.get("last_loss"), tokens_per_second=trained.get("tokens_per_second"),
                            eval_peak_vram=json.dumps(measurement.get("peak_vram", {}), sort_keys=True),
                            train_peak_vram=json.dumps(trained.get("peak_vram", {}), sort_keys=True))
+                if row["status"] == "complete":
+                    avg4 = mean(scores.values())
+                    row.update(avg4=avg4, delta_avg4_pp=avg4 - ref["avg4"])
                 for task, value in measurement["tasks"].items():
                     tasks.append({"model": model, "source": source, "task": task, "rank": measurement["rank"], **value,
                                   "reference_accuracy_pct": ref[task], "delta_pp": value["accuracy_pct"] - ref[task]})
@@ -133,7 +145,7 @@ def draw_figures(output, rows):
         ("parameters.svg", ("params_pct",), "Tỷ lệ tham số adapter", "%"),
         ("time.svg", ("training_seconds", "evaluation_seconds"), "Thời gian đo", "giây"),
     ):
-        measured = [row for row in rows if all(row.get(key) is not None for key in fields)]
+        measured = [row for row in rows if any(row.get(key) is not None for key in fields)]
         if name == "time.svg":
             measured = [row for row in rows if row.get("evaluation_seconds") is not None]
         if not measured:
@@ -168,8 +180,17 @@ def render_html(output, summary, details):
                number(row["evaluation_seconds"]) if row.get("evaluation_seconds") is not None else "N/A",
                number(row.get("last_loss")), number(row.get("tokens_per_second")),
                row.get("trainable_params", "—"), row.get("adapter_bytes", "—"), row.get("train_peak_vram", "—"),
-               row.get("eval_peak_vram", "—")] for row in summary if row["status"] in {"complete", "published"}]
+               row.get("eval_peak_vram", "—")] for row in summary if row["status"] != "pending"]
     finished = sum(row["status"] == "complete" for row in summary)
+    findings = []
+    for row in summary:
+        measured = [item for item in details if (item["model"], item["source"]) == (row["model"], row["source"])]
+        if measured:
+            lowest = min(measured, key=lambda item: item["delta_pp"])
+            highest = max(measured, key=lambda item: item["delta_pp"])
+            findings.append([MODEL_LABELS[row["model"]], label(row), f"{len(measured)}/{len(TASKS)}",
+                             DISPLAY_TASKS[lowest["task"]], number(lowest["delta_pp"]),
+                             DISPLAY_TASKS[highest["task"]], number(highest["delta_pp"])])
     html = f"""<!doctype html>
 <html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DoRA và QDoRA trên bốn benchmark Commonsense</title><style>{STYLE}</style><body><main>
@@ -178,15 +199,18 @@ def render_html(output, summary, details):
 trên LLaMA2-7B và LLaMA3-8B. <a href="https://arxiv.org/html/2402.09353v6#S5.T1">Bảng 1 DoRA v6</a></p></section>
 <section><h2>2. Phương pháp</h2><p>Giữ toàn bộ bốn split đã ghim. Accuracy tính lỗi parse trong mẫu số.
 Trung bình lấy đồng trọng số bốn bộ. Mỗi adapter QDoRA khởi tạo mới trên base NF4 và dùng cùng mẫu 5.000 dòng.</p></section>
-<section><h2>3. Kết quả</h2><p>Hoàn tất {finished}/4 lượt chấm đầy đủ. Dấu — thể hiện chưa có số đo hoặc không áp dụng.</p>
+<section><h2>3. Kết quả</h2><p>Hoàn tất {finished}/4 lượt chấm đủ bốn bộ, tương ứng {len(details)}/16 bộ đánh giá.
+Mỗi điểm thực nghiệm dùng toàn bộ split kiểm thử. Dấu — thể hiện chưa có số đo hoặc không áp dụng.</p>
 {table(['Model', 'Cấu hình', 'Precision', 'Batch chấm', 'Params (%)', *(DISPLAY_TASKS[key] for key in TASK_COLUMNS), 'TB (4)', 'Δ TB', 'Mốc Δ', 'Trạng thái'], comparison)}
 {table(['Model', 'Nguồn', 'Benchmark', 'Số câu', 'Sai parse', 'Nhóm (%)', 'Bài báo (%)', 'Δ (điểm %)'], benchmark)}
 {table(['Model', 'Cấu hình', 'Train (s)', 'Chấm (s)', 'Loss cuối', 'Token/s', 'Số tham số adapter', 'Adapter (byte)', 'Peak train/GPU (byte)', 'Peak chấm/GPU (byte)'], timing)}
 {figure(output, 'accuracy.svg', 'Accuracy trên từng benchmark và trung bình bốn bộ')}
 {figure(output, 'parameters.svg', 'Tỷ lệ tham số adapter')}
 {figure(output, 'time.svg', 'Thời gian đã đo')}
-</section><section><h2>4. Thảo luận</h2><p>Chênh lệch Experiment 1 dùng DoRA paper cùng rank. Lượt reproduction
-ở NF4 là đánh giá với precision điều chỉnh. Batch chấm lớn hơn một là thay đổi so với mã tác giả. Chênh lệch
+</section><section><h2>4. Thảo luận</h2>
+{table(['Model', 'Cấu hình', 'Bộ đã chấm đủ', 'Bộ có Δ thấp nhất', 'Δ (điểm %)', 'Bộ có Δ cao nhất', 'Δ (điểm %)'], findings) if findings else ''}
+<p>Chênh lệch Experiment 1 dùng DoRA paper cùng rank. Lượt reproduction ở NF4 là đánh giá với precision điều chỉnh.
+Batch chấm lớn hơn một là thay đổi so với mã tác giả. Chênh lệch
 Experiment 2 dùng LoRA paper làm mốc tham chiếu. QDoRA 5K dùng khác dữ liệu huấn luyện, số epoch và precision,
 nên phép đối chiếu này chưa xác định ảnh hưởng riêng của phương pháp trong cùng điều kiện.</p></section>
 </main></body></html>
