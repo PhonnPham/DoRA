@@ -76,3 +76,17 @@ python -m experiments.commonsense.evaluate --run-dir runs/commonsense/pilot-dora
 ```
 
 Đổi case thành `pilot-lora`, `pilot-dora-full` hoặc `pilot-dora-qkv` để kiểm tra các biến thể. Pilot có backbone, rank và ngân sách khác bài gốc. Báo cáo giữ số pilot riêng với các bảng DoRA v6.
+
+## Kaggle GPU
+
+`kaggle_bundle.py` lấy mã đã commit từ Git, tạo gói notebook riêng tư và bật GPU cùng Internet. Gói dùng revision của Git cho provenance, tải dữ liệu từ manifest khi chạy, và giữ log, adapter cùng dự đoán trong output của notebook. [Tài liệu Kaggle CLI](https://github.com/Kaggle/kaggle-cli/blob/main/docs/kernels.md)
+
+Kaggle CLI đọc token mới từ `~/.kaggle/access_token` hoặc file legacy từ `~/.kaggle/kaggle.json`. Với một case Meta, tạo notebook bằng `kaggle kernels push --no-run` trước, gán secret `HF_TOKEN` trong notebook, rồi chạy. Token đó phải thuộc tài khoản đã được Meta cấp quyền model tương ứng. [Xác thực CLI](https://github.com/Kaggle/kaggle-cli/blob/main/docs/README.md#authentication) · [Kaggle Secrets](https://github.com/Kaggle/kaggle-cli/blob/main/docs/kernels.md#using-secrets-in-kernels)
+
+```sh
+python -m experiments.commonsense.kaggle_bundle \
+  --owner <kaggle-username> --output runs/commonsense/kaggle-pilot
+kaggle kernels push -p runs/commonsense/kaggle-pilot --accelerator NvidiaTeslaT4 -t 900
+```
+
+Mặc định gói dùng SmolLM2-135M để thử CUDA. Dùng `--case table1-llama2-7b-dora-r32` để thử hai bước của pipeline với model trong bài, hoặc thêm `--full` để chạy cấu hình đầy đủ. Thử ngắn trước khi chạy dài để kiểm tra quyền tải, VRAM và quota của tài khoản.

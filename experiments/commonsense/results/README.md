@@ -1,0 +1,38 @@
+# Kết quả chạy trên máy cục bộ
+
+Pilot dùng mã tại `9aa2f8f`. Bốn cấu hình cùng dùng SmolLM2-135M ở revision `93efa2f097d58c2a74874c7e644dbc9b0cee75a2`, CPU float32, seed 42, rank 8, α = 16, tập train 16 mẫu, tập dev loss 8 mẫu và 4 bước optimizer. Cutoff 192 token cắt ngắn 3/16 prompt huấn luyện theo tokenizer đã ghim. Khi chấm, mỗi benchmark dùng 4 mẫu test cố định, greedy, tối đa 16 token mới. Lượt sinh trên dev dùng 4 mẫu và parser hỗn hợp.
+
+| Case | Tham số học | Dev loss | Train (giây) | Test (giây) | Đúng / 32 | Sai định dạng / 32 | Accuracy TB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `pilot-dora` | 1,751,040 | 3.7467 | 28.0 | 33.7 | 1 | 31 | 3.12% |
+| `pilot-lora` | 1,658,880 | 3.7520 | 25.2 | 89.2 | 0 | 32 | 0.00% |
+| `pilot-dora-full` | 1,751,040 | 3.7467 | 74.1 | 39.7 | 1 | 31 | 3.12% |
+| `pilot-dora-qkv` | 800,640 | 3.7959 | 31.3 | 55.5 | 0 | 32 | 0.00% |
+
+Các lượt trên kiểm tra toàn tuyến huấn luyện, chọn adapter theo dev loss, nạp lại, gộp trọng số, sinh đáp án, xử lý đầu ra sai định dạng và tính ΔM/ΔD. Số mẫu nhỏ và số phản hồi sai định dạng cao giới hạn việc diễn giải chênh lệch accuracy giữa các adapter. Bộ nhớ CUDA để trống vì pilot chạy CPU.
+
+- [Cấu hình, log, phép đo và kết quả từng benchmark](pilot-runs.json)
+- [Dự đoán dev và test theo ID](pilot-predictions.jsonl)
+
+## Trạng thái tái lập bài gốc
+
+| Hạng mục | Pipeline và đầu ra | Lượt theo cấu hình bài |
+| --- | --- | --- |
+| Bảng 1 | DoRA/DoRA† trên bốn backbone, LoRA và các baseline có nguồn dẫn riêng | Chưa chạy |
+| Bảng 6 | DoRA chuẩn và cấu hình QKV, với các lớp còn lại chỉ học độ lớn | Chưa chạy |
+| Bảng 7 | Hai cấu hình detach, peak CUDA allocation và reservation | Chưa chạy |
+| Bảng 15 và Hình 5 | Quét rank LoRA/DoRA, CSV accuracy và SVG theo rank | Chưa chạy |
+| Hình 3 và 8 | Độ lớn và hướng Q/K/V theo tầng từ trọng số đã gộp | Chưa chạy |
+
+Lệnh chạy LLaMA2-7B rank 32 đã được thử trên máy này và dừng tại kiểm tra CUDA. Hugging Face trả HTTP 401 cho shard đã ghim của LLaMA2-7B và LLaMA3-8B. LLaMA-13B đang dùng thông tin checkpoint ứng viên trong manifest. Nguồn tham chiếu cho các bảng là DoRA v6. [Bài báo gốc](https://arxiv.org/html/2402.09353v6)
+
+## Pilot CUDA trên Kaggle
+
+Notebook riêng tư phiên bản 2 chạy SmolLM2-135M FP16 trên Tesla T4, với mã nguồn
+`7f02f8e`. Có 3/4 bước áp dụng cập nhật và GradScaler bỏ qua một bước
+khi giảm scale. Chấm 4 mẫu ở mỗi benchmark, với 0/32 dự đoán đúng và 32/32 phản hồi sai định dạng.
+Peak CUDA allocation đo được là 1.075 GiB. [Log, cấu hình và kết quả](kaggle-pilot.json) ·
+[Dự đoán theo ID](kaggle-pilot-predictions.jsonl)
+
+Phiên bản đầu gặp xung đột Protobuf trên Python 3.13. Phiên bản 2 giữ phụ thuộc tương thích với
+môi trường Kaggle. Các lượt LLaMA2-7B và LLaMA3-8B chờ quyền truy cập checkpoint Meta.
