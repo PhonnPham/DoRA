@@ -211,8 +211,7 @@ def train_one_method(method: str, args: argparse.Namespace) -> Path:
         eval_pipe = _load_sdxl_pipe(args.model_id, weight_dtype)
         eval_pipe.unet = PeftModel.from_pretrained(eval_pipe.unet, str(final_dir))
         eval_pipe.to(device)
-        if hasattr(eval_pipe, "upcast_vae") and weight_dtype == torch.float16:
-            eval_pipe.upcast_vae()
+        # Keep VAE in fp16 so diffusers' built-in force_upcast casts both latents and VAE together.
         for seed in missing_seeds:
             g = torch.Generator(device=device).manual_seed(seed)
             image = eval_pipe(
