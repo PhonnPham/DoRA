@@ -18,7 +18,7 @@ Các lượt trên kiểm tra toàn tuyến huấn luyện, chọn adapter theo 
 
 | Hạng mục | Pipeline và đầu ra | Lượt theo cấu hình bài |
 | --- | --- | --- |
-| Bảng 1 | DoRA/DoRA† trên bốn backbone, LoRA và các baseline có nguồn dẫn riêng | Chưa chạy |
+| Bảng 1 | DoRA/DoRA† trên bốn backbone, LoRA và các baseline có nguồn dẫn riêng | LLaMA-7B rank 32 đã chạy trên tập con. Lượt đủ cấu hình đang chờ GPU. |
 | Bảng 6 | DoRA chuẩn và cấu hình QKV, với các lớp còn lại chỉ học độ lớn | Chưa chạy |
 | Bảng 7 | Hai cấu hình detach, peak CUDA allocation và reservation | Chưa chạy |
 | Bảng 15 và Hình 5 | Quét rank LoRA/DoRA, CSV accuracy và SVG theo rank | Chưa chạy |
@@ -36,3 +36,23 @@ Peak CUDA allocation đo được là 1.075 GiB. [Log, cấu hình và kết qu�
 
 Phiên bản đầu gặp xung đột Protobuf trên Python 3.13. Phiên bản 2 giữ phụ thuộc tương thích với
 môi trường Kaggle. Các lượt LLaMA2-7B và LLaMA3-8B chờ quyền truy cập checkpoint Meta.
+
+## Kiểm tra LLaMA-7B rank 32 trên Kaggle
+
+Notebook riêng tư phiên bản 1 đã huấn luyện, lưu, nạp và gộp adapter DoRA trên một Tesla T4 với
+checkpoint công khai `yahma/llama-7b-hf` tại revision trong `inputs.json`. Giữ rank 32, α = 64,
+FP16, LR 1e−4, batch hiệu dụng 16, và chế độ chấm beam 4 với tối đa 32 token mới.
+Để vừa bộ nhớ và thời lượng của lượt kiểm tra, đặt micro-batch 1, dùng 32 mẫu train và 8 mẫu dev,
+giới hạn hai bước optimizer, và chấm 4 mẫu mỗi benchmark. Cả hai bước qua kiểm tra GradScaler.
+Bước warmup đầu có LR bằng 0, nên trọng số chỉ đổi ở bước thứ hai.
+
+DoRA học 56.975.360 tham số. Huấn luyện và lưu adapter mất 43,0 giây, với peak CUDA allocation
+13,77 GiB. Chấm mất 92,0 giây, với 5/32 đáp án đúng (15,625%) và 19/32 phản hồi sai định dạng.
+Đã xuất 96 phép đo ΔM/ΔD cho Q/K/V. Báo cáo Bảng 1 ghi trạng thái `adjusted_comparison` vì lượt này
+dùng tập con và lịch huấn luyện rút gọn. Ngoại suy từ hai bước cho thấy một cấu hình đủ ba epoch
+cần khoảng 191 giờ GPU trên T4 với micro-batch 1. Đây là ước tính sơ bộ từ lượt ngắn,
+bao gồm chi phí chọn và lưu checkpoint cuối lượt, nên dùng để dự trù tài nguyên.
+
+- [Cấu hình, log và kết quả từng benchmark](kaggle-llama7-preflight.json)
+- [Dự đoán theo ID](kaggle-llama7-preflight-predictions.jsonl)
+- [Notebook Kaggle](https://www.kaggle.com/code/vnphnphm/dora-table1-llama-7b-dora-r32-preflight-7f02f8e)
