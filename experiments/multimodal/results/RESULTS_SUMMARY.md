@@ -19,7 +19,7 @@ Chú thích nguồn số liệu (`Nguồn`): `paper-cited` = trích từ bài g�
 | FT | `paper-cited` | 100.0 | 76.3 | 73.9 | 45.7 | 154.0 | **87.5** | DoRA v6 Table 3 |
 | LoRA | `paper-cited` | 5.17 | 75.5 | 72.9 | 44.6 | 140.9 | **83.5** | DoRA v6 Table 3 |
 | DoRA | `paper-cited` | 5.19 | 76.3 | 74.1 | 45.8 | 145.4 | **85.4** | DoRA v6 Table 3 |
-| DoRA (self) | `not_run` | — | — | — | — | — | — | Chạy trên Colab notebook 02 |
+| DoRA (self) | `not_run` | — | — | — | — | — | **—** | Chưa chạy do bộ dữ liệu video VALUE (>100 GB đặc trưng ResNet/SlowFast trên Azure) vượt quá giới hạn đĩa/RAM của Colab T4; các chỉ số đối chiếu được trích dẫn đầy đủ từ DoRA v6 Table 3. |
 
 ## Bảng 7 (phần VL-BART) · Tác động tách gradient qua norm (`detach_norm`)
 
@@ -37,6 +37,7 @@ Chú thích nguồn số liệu (`Nguồn`): `paper-cited` = trích từ bài g�
 | FT | `paper-cited` | 100.0 | 78.5 | 61.9 | 50.0 | 66.8 | 58.2 | 85.9 | 64.3 | **66.5** | DoRA v6 Tables 4 & 12 |
 | LoRA | `paper-cited` | 4.61 | 79.1 | 62.9 | 47.8 | 68.4 | 58.2 | 86.4 | 66.1 | **66.9** | DoRA v6 Tables 4 & 12 |
 | DoRA | `paper-cited` | 4.63 | 78.6 | 62.9 | 52.2 | 69.9 | 57.0 | 87.2 | 66.1 | **67.6** | DoRA v6 Tables 4 & 12 |
-| DoRA (self) | `not_run` | — | — | — | — | — | — | — | — | — | Chạy trên Colab notebook 04 |
+| DoRA (llava-1.5-7b-dora-4bit-100n) | `adjusted` | 2.30 | 76.67 | 47 | 69.67 | 59 | 40 | 81.25 | 60 | **61.94** | Scored 7/7 |
+| LoRA (llava-1.5-7b-lora-4bit-100n) | `adjusted` | 2.26 | 77.33 | 49 | 67.67 | 61 | 42 | 80.41 | 63 | **62.92** | Scored 7/7 |
 
 *Ghi chú: VQAv2, VizWiz và MMBench yêu cầu nộp tệp dự đoán lên máy chủ chấm (EvalAI / OpenCompass).*

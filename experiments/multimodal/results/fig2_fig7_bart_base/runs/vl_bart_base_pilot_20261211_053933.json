@@ -1,0 +1,171 @@
+{
+  "run_id": "vl_bart_base_pilot_20261211_053933",
+  "timestamp_utc": "2026-12-11T05:39:33.258505+00:00",
+  "git_commit": "eed349c",
+  "experiment": "vl_bart_pilot_and_weight_analysis",
+  "method": "FT_LoRA_DoRA",
+  "status": "pilot",
+  "provenance": "pilot",
+  "seed": 42,
+  "hardware": {
+    "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+    "python": "3.13.18",
+    "torch": "2.14.1+cu130",
+    "cuda_available": true,
+    "gpu_name": "Tesla T4",
+    "gpu_total_vram_gb": 14.56,
+    "gpu_count": 1
+  },
+  "peak_vram_gb": 2.6794,
+  "runtime_sec": 11.6,
+  "paper_config": {
+    "rank": 128,
+    "alpha": 128,
+    "target_modules_table9": [
+      "q_proj",
+      "k_proj"
+    ],
+    "analysis_modules_s3": [
+      "q_proj",
+      "v_proj"
+    ]
+  },
+  "effective_config": {
+    "use_pretrained": true,
+    "steps": 40,
+    "rank": 128,
+    "alpha": 128.0,
+    "batch_size": 8,
+    "seed": 42,
+    "out_dir": "/content/drive/MyDrive/DoRA_team02_results/fig2_fig7_bart_base",
+    "target_modules": [
+      "q_proj",
+      "v_proj"
+    ]
+  },
+  "deviations": "Synthetic multimodal fixture pilot for end-to-end verification and §3 plotting.",
+  "metrics": {
+    "methods": {
+      "FT": {
+        "method": "FT",
+        "replaced_layers": 0,
+        "params": {
+          "total_params": 140995584,
+          "trainable_params": 140995584,
+          "trainable_pct": 100.0
+        },
+        "initial_loss": 13.375,
+        "final_loss": 10.537,
+        "merge_max_abs_diff": 0.0,
+        "pilot_eval": {
+          "caption": 0.0,
+          "gqa": 0.0,
+          "nlvr": 12.5,
+          "vqa": 0.0,
+          "avg": 3.12
+        },
+        "runtime_sec": 5.87,
+        "peak_vram_gb": 2.6794
+      },
+      "LoRA": {
+        "method": "LoRA",
+        "replaced_layers": 36,
+        "params": {
+          "total_params": 148073472,
+          "trainable_params": 8803584,
+          "trainable_pct": 5.9454
+        },
+        "initial_loss": 13.375,
+        "final_loss": 1.0122,
+        "merge_max_abs_diff": 5.435943603515625e-05,
+        "pilot_eval": {
+          "caption": 0.0,
+          "gqa": 0.0,
+          "nlvr": 0.0,
+          "vqa": 0.0,
+          "avg": 0.0
+        },
+        "runtime_sec": 2.92,
+        "peak_vram_gb": 0.9001
+      },
+      "DoRA": {
+        "method": "DoRA",
+        "replaced_layers": 36,
+        "params": {
+          "total_params": 148101120,
+          "trainable_params": 8831232,
+          "trainable_pct": 5.963
+        },
+        "initial_loss": 13.375,
+        "final_loss": 1.3955,
+        "merge_max_abs_diff": 8.130073547363281e-05,
+        "pilot_eval": {
+          "caption": 0.0,
+          "gqa": 0.0,
+          "nlvr": 0.0,
+          "vqa": 0.0,
+          "avg": 0.0
+        },
+        "runtime_sec": 2.81,
+        "peak_vram_gb": 0.932
+      }
+    },
+    "correlations": {
+      "DoRA_Q": {
+        "n_points": 72,
+        "pearson_r": 0.7342,
+        "slope": 2.4183,
+        "intercept": 0.003934,
+        "mean_delta_d": 0.000478,
+        "mean_delta_m": 0.005091
+      },
+      "DoRA_V": {
+        "n_points": 72,
+        "pearson_r": 0.2555,
+        "slope": 0.2485,
+        "intercept": 0.005021,
+        "mean_delta_d": 0.00132,
+        "mean_delta_m": 0.005349
+      },
+      "FT_Q": {
+        "n_points": 72,
+        "pearson_r": 0.5504,
+        "slope": 1.783,
+        "intercept": 0.001753,
+        "mean_delta_d": 0.000559,
+        "mean_delta_m": 0.00275
+      },
+      "FT_V": {
+        "n_points": 72,
+        "pearson_r": 0.8802,
+        "slope": 0.5474,
+        "intercept": 0.001657,
+        "mean_delta_d": 0.001783,
+        "mean_delta_m": 0.002633
+      },
+      "LoRA_Q": {
+        "n_points": 72,
+        "pearson_r": 0.9281,
+        "slope": 2.809,
+        "intercept": 0.000921,
+        "mean_delta_d": 0.000477,
+        "mean_delta_m": 0.002263
+      },
+      "LoRA_V": {
+        "n_points": 72,
+        "pearson_r": 0.9713,
+        "slope": 1.0978,
+        "intercept": 0.000676,
+        "mean_delta_d": 0.001324,
+        "mean_delta_m": 0.002129
+      }
+    }
+  },
+  "artifacts": {
+    "delta_csv": "/content/drive/MyDrive/DoRA_team02_results/fig2_fig7_bart_base/analysis/vl_bart_base_pilot_delta_md.csv",
+    "delta_summary": "/content/drive/MyDrive/DoRA_team02_results/fig2_fig7_bart_base/analysis/vl_bart_base_pilot_summary.json",
+    "figure2_png": "/content/drive/MyDrive/DoRA_team02_results/fig2_fig7_bart_base/figures/figure2_query_vl_bart_base_pilot.png",
+    "figure7_png": "/content/drive/MyDrive/DoRA_team02_results/fig2_fig7_bart_base/figures/figure7_value_vl_bart_base_pilot.png"
+  },
+  "command": ""
+}

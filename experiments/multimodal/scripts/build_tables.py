@@ -137,6 +137,15 @@ def build_markdown_report(manifest: Dict[str, Any], results_dir: Path) -> str:
             f"**{row['avg']}** | DoRA v6 Tables 4 & 12 |"
         )
     llava_card = load_json_if_exists(results_dir / "llava" / "table12_scorecard.json")
+    llava_params_by_method: Dict[str, float] = {}
+    llava_runs_dir = results_dir / "llava" / "runs"
+    if llava_runs_dir.exists():
+        for rp in sorted(llava_runs_dir.glob("*.json")):
+            rec = load_json_if_exists(rp)
+            m_name = rec.get("method")
+            p_pct = rec.get("effective_config", {}).get("params", {}).get("trainable_pct")
+            if m_name and p_pct is not None:
+                llava_params_by_method[m_name] = float(p_pct)
     if llava_card.get("runs"):
         for run_key, card in llava_card["runs"].items():
             b = card["benchmarks"]
@@ -149,8 +158,9 @@ def build_markdown_report(manifest: Dict[str, Any], results_dir: Path) -> str:
                     return f"`{st}`"
                 return "—"
 
+            p_str = _fmt(llava_params_by_method.get(card["method"]))
             lines.append(
-                f"| {card['method']} ({card['checkpoint']}) | `{card['provenance']}` | — | "
+                f"| {card['method']} ({card['checkpoint']}) | `{card['provenance']}` | {p_str} | "
                 f"{cell('vqav2')} | {cell('gqa')} | {cell('vizwiz')} | {cell('sqa')} | "
                 f"{cell('vqat')} | {cell('pope')} | {cell('mmbench')} | **{_fmt(card.get('avg'))}** | "
                 f"Scored {card['scored_count']}/7 |"

@@ -1,0 +1,16 @@
+{
+  "experiment": "table_3_vl_bart_video",
+  "runs": [
+    {
+      "method": "DoRA (self)",
+      "provenance": "not_run",
+      "params_pct": null,
+      "tvqa": null,
+      "how2qa": null,
+      "tvc": null,
+      "yc2c": null,
+      "avg": null,
+      "notes": "Chưa chạy do bộ dữ liệu video VALUE (>100 GB đặc trưng ResNet/SlowFast trên Azure) vượt quá giới hạn đĩa/RAM của Colab T4; các chỉ số đối chiếu được trích dẫn đầy đủ từ DoRA v6 Table 3."
+    }
+  ]
+}
