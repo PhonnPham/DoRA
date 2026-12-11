@@ -28,5 +28,8 @@ Thư mục [kaggle](kaggle) lưu mã Python và metadata của các phiên API. 
 | LLaMA2-7B DoRA† | BoolQ, PIQA, ARC-c | [Python](kaggle/llama2-7b-r16-phase1/dora-study-reproduction-llama2-7b-reprodu-3e7a34f3.py) |
 | LLaMA3-8B DoRA† | BoolQ, PIQA, ARC-c | [Python](kaggle/llama3-8b-r16-phase1/dora-study-reproduction-llama3-8b-reprodu-3679992a.py) |
 | LLaMA3-8B DoRA†, phiên tiếp theo | HellaSwag | [Python](kaggle/llama3-8b-r16-phase2/dora-study-reproduction-llama3-8b-reprodu-88eaa9e7.py) |
+| LLaMA2-7B DoRA | Chạy thử 20 câu mỗi bộ | [Python](kaggle/llama2-7b-r32-smoke/dora-study-reproduction-llama2-7b-r32-smo-c12ea12e.py) |
+| LLaMA3-8B DoRA | Chạy thử 20 câu mỗi bộ | [Python](kaggle/llama3-8b-r32-smoke/dora-study-reproduction-llama3-8b-r32-smo-78cc03ca.py) |
+| LLaMA3-8B DoRA | BoolQ, PIQA, ARC-c | [Python](kaggle/llama3-8b-r32-phase1/dora-study-reproduction-llama3-8b-r32-rep-e4e709a3.py) |
 
 Điểm và bằng chứng của các split đã chấm nằm ở [kết quả Commonsense](../../experiments/commonsense/results).
