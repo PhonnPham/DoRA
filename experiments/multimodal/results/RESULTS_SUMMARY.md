@@ -9,7 +9,8 @@ Chú thích nguồn số liệu (`Nguồn`): `paper-cited` = trích từ bài g�
 | FT | `paper-cited` | 100.0 | 66.9 | 56.7 | 73.7 | 112.0 | **77.3** | DoRA v6 Table 2 |
 | LoRA | `paper-cited` | 5.93 | 65.2 | 53.6 | 71.9 | 115.3 | **76.5** | DoRA v6 Table 2 |
 | DoRA | `paper-cited` | 5.96 | 65.8 | 54.7 | 73.1 | 115.9 | **77.4** | DoRA v6 Table 2 |
-| DoRA (self) | `not_run` | — | — | — | — | — | — | Chạy trên Colab notebook 02 |
+| DoRA (self, 3 ep / 40k) | `adjusted` | 5.96 | 35.16 | 32.1 | 49.79 | 11.2 | **32.06** | T4 fp16, bs=64, 3 epochs, train_topk=10k/task (40k total), valid_topk=1k/task (NLVR full 6982), r=128, alpha=128, Q/V shared adapter |
+| LoRA (self, 3 ep / 40k) | `adjusted` | 17.73 | 32.82 | 30.3 | 51.83 | 12.33 | **31.82** | T4 fp16, bs=64, 3 epochs, train_topk=10k/task (40k total), per-task LoRA (4x adapters without --use_single_lora); DoRA still beats avg (+0.24) with 3x fewer params |
 
 ## Bảng 3 · VL-BART hiểu video đa nhiệm (TVQA, How2QA, TVC, YC2C)
 

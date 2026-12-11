@@ -36,17 +36,17 @@ paper_config:
 # Colab GPU profiles (keeps effective_batch_size = 300 via grad accumulation)
 colab_profiles:
   t4_15gb:
-    micro_batch_size: 30
-    gradient_accumulation_steps: 10
+    micro_batch_size: 64
+    gradient_accumulation_steps: 1
+    fp16: true
+    num_workers: 0
+    notes: "Adjusted batch_size 300 -> 64 (fp16) for Colab T4 15GB; grad_accum=1 because upstream VL-T5 multitask.py steps optimizer/scheduler every micro-batch"
+  l4_24gb:
+    micro_batch_size: 128
+    gradient_accumulation_steps: 1
     fp16: true
     num_workers: 2
-    notes: "Adjusted micro-batch from 300 -> 30 x 10 accum to fit Colab T4 15GB"
-  l4_24gb:
-    micro_batch_size: 100
-    gradient_accumulation_steps: 3
-    fp16: true
-    num_workers: 4
-    notes: "Adjusted micro-batch from 300 -> 100 x 3 accum for Colab L4 24GB"
+    notes: "Adjusted batch_size 300 -> 128 (fp16) for Colab L4 24GB; grad_accum=1 (upstream VL-T5 scheduler constraint)"
   a100_40gb:
     micro_batch_size: 300
     gradient_accumulation_steps: 1

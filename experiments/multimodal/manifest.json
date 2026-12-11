@@ -17,7 +17,8 @@
       "lm_backbone": "facebook/bart-base",
       "vision_encoder": "CLIP-ResNet101 (RN101, 36 boxes, 224x224 downsampled)",
       "reference_pipeline": "image_video_text_understanding/VL-T5",
-      "precomputed_features_gdrive_id": "1O_RU1iFh_sbItZCTkOHUrbVIQQ_89Djj"
+      "precomputed_features_gdrive_id": "1O_RU1iFh_sbItZCTkOHUrbVIQQ_89Djj (obsolete/removed by author)",
+      "precomputed_features_hf_mirror": "https://huggingface.co/datasets/ylsung/VL-Adapter-datasets"
     },
     "vl_bart_video": {
       "lm_backbone": "facebook/bart-base",
