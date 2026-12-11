@@ -40,3 +40,23 @@ LLaMA3-8B trên hai T4, thêm `--placement balanced`. Nếu cần hạ bộ nh�
 thư mục output riêng và báo cáo thay đổi. Chấm beam 4, tối đa 32 token mới, batch 1 và parser theo mã
 tác giả. Thứ tự là BoolQ, PIQA, ARC-c, HellaSwag. `--tasks` chạy tiếp từng bộ nếu cần. Chạy lại cùng
 lệnh trong cùng thư mục để tiếp tục từ chunk đã lưu. Dùng `--budget-seconds` để dừng trước giới hạn phiên.
+
+## Experiment 2 · QDoRA từ base model
+
+Hai mô hình dùng cùng file 5.000 mẫu theo seed 42. Mỗi lượt khởi tạo một adapter PEFT mới từ base NF4,
+rank 16, alpha 32, FP16 compute và học cả độ lớn lẫn hướng. Giữ template cùng loss toàn chuỗi và phần
+đuôi đáp án khi quá 256 token. Kiểm tra loss hữu hạn trước khi huấn luyện.
+
+```sh
+CUDA_VISIBLE_DEVICES=0 python -m experiments.commonsense.study_train --model llama2-7b --smoke-steps 20
+CUDA_VISIBLE_DEVICES=0 python -m experiments.commonsense.study_train --model llama2-7b
+CUDA_VISIBLE_DEVICES=0 python -m experiments.commonsense.study_train --model llama2-7b --resume
+python -m experiments.commonsense.study_eval --experiment self_training --model llama2-7b \
+  --training-run runs/commonsense/study/self_training/llama2-7b/train
+```
+
+Chạy một GPU với micro-batch 1 và tích lũy 16 bước giúp giữ batch hiệu dụng 16. Huấn luyện một epoch
+gồm khoảng 313 bước. Dùng AdamW, LR 1e−4, lịch tuyến tính, warmup 20 bước và gradient checkpointing.
+Lưu checkpoint mỗi 50 bước với adapter, optimizer, scheduler, scaler, RNG và trạng thái Trainer.
+Khi đặt `--budget-seconds`, trainer dừng ở ranh giới bước và lưu checkpoint để tiếp tục. Dùng cùng
+mã, GPU, bộ thư viện và manifest khi truyền `--resume`. Bộ chấm Experiment 2 dùng adapter của lượt đầy đủ.
