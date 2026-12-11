@@ -1,0 +1,13 @@
+model,method,rank,source,status,precision,placement,eval_batch_size,params_pct,boolq,piqa,hellaswag,arc_c,avg4,delta_avg4_pp,comparator,trainable_params,adapter_bytes,evaluation_seconds,training_seconds,last_loss,tokens_per_second,eval_peak_vram,train_peak_vram
+llama2-7b,LoRA,32,Paper,published,,,,0.83,69.8,79.9,83.6,64.7,74.50,,,,,,N/A,,,,
+llama2-7b,DoRA,16,Paper,published,,,,0.43,72.0,83.1,89.1,71.0,78.80,,,,,,N/A,,,,
+llama2-7b,DoRA,32,Paper,published,,,,0.84,71.8,83.7,89.1,68.2,78.20,,,,,,N/A,,,,
+llama2-7b,DoRA,16,Reproduced,partial,fp16,balanced,4,0.4274344912155615,72.01834862385321,83.18824809575625,,70.98976109215018,,,DoRA r16 (Paper),28925952,115878538,4397.062359523994,,,,"{""0"": {""allocated_bytes"": 10479225344, ""reserved_bytes"": 12574523392}, ""1"": {""allocated_bytes"": 10394352640, ""reserved_bytes"": 12360613888}}",{}
+llama2-7b,DoRA,32,Reproduced,pending,,,,,,,,,,,,,,,,,,,
+llama2-7b,QDoRA,16,Self-trained,pending,,,,,,,,,,,,,,,,,,,
+llama3-8b,LoRA,32,Paper,published,,,,0.7,70.8,85.2,91.7,71.2,79.73,,,,,,N/A,,,,
+llama3-8b,DoRA,16,Paper,published,,,,0.35,74.5,88.8,95.5,79.1,84.48,,,,,,N/A,,,,
+llama3-8b,DoRA,32,Paper,published,,,,0.71,74.6,89.3,95.5,80.4,84.95,,,,,,N/A,,,,
+llama3-8b,DoRA,16,Reproduced,partial,fp16,balanced,4,0.3610458742732961,74.52599388379205,88.68335146898804,,79.01023890784982,,,DoRA r16 (Paper),29097984,116566538,3232.447341682001,,,,"{""0"": {""allocated_bytes"": 8660662272, ""reserved_bytes"": 9357492224}, ""1"": {""allocated_bytes"": 10474253312, ""reserved_bytes"": 11117002752}}",{}
+llama3-8b,DoRA,32,Reproduced,pending,,,,,,,,,,,,,,,,,,,
+llama3-8b,QDoRA,16,Self-trained,pending,,,,,,,,,,,,,,,,,,,

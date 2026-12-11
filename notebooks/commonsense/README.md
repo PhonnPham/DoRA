@@ -7,7 +7,7 @@
 | DoRA† | 16 | 32 | Giảm một nửa rank của thành phần cập nhật hướng |
 | DoRA | 32 | 64 | Giữ rank 32 như LoRA đối chứng |
 
-Cả hai tách trọng số thành độ lớn và hướng, học độ lớn và cập nhật hướng bằng hai ma trận hạng thấp. Rank 16 dùng ít tham số adapter hơn. Ký hiệu † là dấu tác giả đặt cho cấu hình giảm rank. Các mốc trong báo cáo ghép theo từng model và rank. [Bảng 1 và Bảng 8](https://arxiv.org/html/2402.09353v6#S5.T1) · [Checkpoint chính thức](https://github.com/NVlabs/DoRA/tree/main/commonsense_reasoning#finetuning-and-evaluating-llama2-7b--llama3-8b)
+Cả hai tách trọng số thành độ lớn và hướng, học độ lớn và cập nhật hướng bằng hai ma trận hạng thấp. Rank 16 dùng ít tham số adapter hơn. Tỉ số α/r bằng 2 ở cả hai cấu hình. Ký hiệu † là dấu tác giả đặt cho cấu hình giảm rank. Các mốc trong báo cáo ghép theo từng model và rank. [Bảng 1 và Bảng 8](https://arxiv.org/html/2402.09353v6#S5.T1) · [Checkpoint chính thức](https://github.com/NVlabs/DoRA/tree/main/commonsense_reasoning#finetuning-and-evaluating-llama2-7b--llama3-8b)
 
 ## Chạy lại
 
@@ -27,5 +27,6 @@ Thư mục [kaggle](kaggle) lưu mã Python và metadata của các phiên API. 
 | --- | --- | --- |
 | LLaMA2-7B DoRA† | BoolQ, PIQA, ARC-c | [Python](kaggle/llama2-7b-r16-phase1/dora-study-reproduction-llama2-7b-reprodu-3e7a34f3.py) |
 | LLaMA3-8B DoRA† | BoolQ, PIQA, ARC-c | [Python](kaggle/llama3-8b-r16-phase1/dora-study-reproduction-llama3-8b-reprodu-3679992a.py) |
+| LLaMA3-8B DoRA†, phiên tiếp theo | HellaSwag | [Python](kaggle/llama3-8b-r16-phase2/dora-study-reproduction-llama3-8b-reprodu-88eaa9e7.py) |
 
 Điểm và bằng chứng của các split đã chấm nằm ở [kết quả Commonsense](../../experiments/commonsense/results).
