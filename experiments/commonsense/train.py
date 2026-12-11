@@ -54,8 +54,9 @@ def dev_loss(model, tokenizer, dev, config, device):
 
 def resolved_config(args):
     config = CASES[args.case].copy()
-    for key in ("dtype", "micro_batch_size", "effective_batch_size", "train_limit",
-                "dev_limit", "max_steps", "max_length", "warmup_steps", "seed"):
+    changes = ("dtype", "micro_batch_size", "effective_batch_size", "train_limit", "dev_limit",
+               "max_steps", "max_length", "warmup_steps", "learning_rate", "fp16_init_scale")
+    for key in (*changes, "seed"):
         value = getattr(args, key)
         if value is not None:
             config[key] = value
@@ -64,9 +65,7 @@ def resolved_config(args):
     if config["max_length"] < 2:
         raise ValueError("max_length must be at least two tokens")
     if config["scope"] != "pilot" and any(
-        config.get(key) != CASES[args.case].get(key)
-        for key in ("dtype", "micro_batch_size", "effective_batch_size", "train_limit",
-                    "dev_limit", "max_steps", "max_length", "warmup_steps")
+        config.get(key) != CASES[args.case].get(key) for key in changes
     ):
         config["scope"] = "adjusted"
     return config
@@ -127,7 +126,7 @@ def train(args):
     optimizer = torch.optim.AdamW(parameters, lr=config["learning_rate"], weight_decay=0.0)
     scheduler = get_linear_schedule_with_warmup(optimizer, warmup, total_steps)
     fp16 = device.type == "cuda" and config["dtype"] == "float16"
-    scaler = torch.cuda.amp.GradScaler(enabled=fp16) if fp16 else None
+    scaler = torch.cuda.amp.GradScaler(init_scale=config.get("fp16_init_scale", 65536)) if fp16 else None
     if device.type == "cuda":
         torch.cuda.reset_peak_memory_stats(device)
     started = perf_counter()
@@ -213,11 +212,15 @@ def main():
                 "max-steps", "max-length"):
         parser.add_argument("--" + key, type=positive_int)
     parser.add_argument("--warmup-steps", type=int)
+    parser.add_argument("--learning-rate", type=float)
+    parser.add_argument("--fp16-init-scale", type=positive_int)
     parser.add_argument("--seed", type=int)
     add_device_options(parser)
     args = parser.parse_args()
     if args.warmup_steps is not None and args.warmup_steps < 0:
         parser.error("--warmup-steps must be non-negative")
+    if args.learning_rate is not None and (not math.isfinite(args.learning_rate) or args.learning_rate <= 0):
+        parser.error("--learning-rate must be finite and positive")
     train(args)
 
 

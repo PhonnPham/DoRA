@@ -1,4 +1,4 @@
-"""Package one committed commonsense case as a private Kaggle notebook script."""
+"""Package committed commonsense experiments as a private Kaggle notebook script."""
 
 import argparse
 from base64 import b64encode
@@ -13,6 +13,11 @@ from .prepare_data import REPO_ROOT
 
 
 MODULE = "experiments.commonsense"
+COMPARISON_CASES = ("table15-llama-7b-dora-r32", "table15-llama-7b-lora-r32", "table15-llama-7b-dora-r16")
+COMPARISON_TRAIN_ARGS = ["--train-limit", "320", "--dev-limit", "24", "--max-steps", "20",
+                         "--micro-batch-size", "1", "--warmup-steps", "1", "--learning-rate", "0.0001",
+                         "--fp16-init-scale", "1024"]
+COMPARISON_EVAL_ARGS = ["--limit", "20"]
 SOURCE_FILES = (
     "src/dora.py",
     *(f"experiments/commonsense/{name}" for name in (
@@ -21,6 +26,7 @@ SOURCE_FILES = (
     )),
 )
 HEADER = """import base64
+from concurrent.futures import ThreadPoolExecutor
 import io
 import json
 import os
@@ -50,28 +56,48 @@ if JOB["needs_hf_token"] and not os.environ.get("HF_TOKEN"):
     except Exception:
         raise RuntimeError("Enable the HF_TOKEN Kaggle secret for this notebook.") from None
 
-def run(*command):
-    subprocess.run([sys.executable, *command], cwd=repository, check=True)
+def run(*command, env=None):
+    subprocess.run([sys.executable, *command], cwd=repository, check=True, env=env)
 
 import torch
 if not torch.cuda.is_available():
     raise RuntimeError("Select a CUDA GPU accelerator for this Kaggle notebook.")
-print("CUDA device:", torch.cuda.get_device_name(0), flush=True)
+devices = torch.cuda.device_count()
+print("CUDA device:", torch.cuda.get_device_name(0), "count:", devices, flush=True)
 
 run("-m", "pip", "install", "-r", "experiments/commonsense/requirements.txt")
 data_dir = str(workspace / "data")
 run("-m", "experiments.commonsense.prepare_data", "--data-dir", data_dir)
-output = Path("/kaggle/working") / JOB["case"]
-output.parent.mkdir(parents=True, exist_ok=True)
-(output.parent / "dora-job.json").write_text(json.dumps(JOB, indent=2))
-common = ["--run-dir", str(output), "--data-dir", data_dir, "--device", "cuda"]
-run("-m", "experiments.commonsense.train", "--case", JOB["case"], *common, *JOB["train_args"])
-run("-m", "experiments.commonsense.evaluate", *common, "--measure-weights", *JOB["eval_args"])
+output = Path("/kaggle/working")
+output.mkdir(parents=True, exist_ok=True)
+(output / "dora-job.json").write_text(json.dumps(JOB, indent=2))
+def run_case(case, env=None):
+    print(f"Starting {case}", flush=True)
+    common = ["--run-dir", str(output / case), "--data-dir", data_dir, "--device", "cuda"]
+    run("-m", "experiments.commonsense.train", "--case", case, *common, *JOB["train_args"], env=env)
+    run("-m", "experiments.commonsense.evaluate", *common, "--measure-weights", *JOB["eval_args"], env=env)
+    print(f"Finished {case}", flush=True)
+
+if JOB["parallel"] and devices >= 2:
+    visible = os.environ.get("CUDA_VISIBLE_DEVICES", "0,1").split(",")
+
+    def run_on_gpu(index):
+        env = {**os.environ, "CUDA_VISIBLE_DEVICES": visible[index], "OMP_NUM_THREADS": "2"}
+        for case in JOB["cases"][index::2]:
+            run_case(case, env)
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        list(executor.map(run_on_gpu, range(2)))
+else:
+    for case in JOB["cases"]:
+        run_case(case)
 """
 
 
 def bundle(args):
-    config = CASES[args.case]
+    single_case = args.case or "pilot-dora"
+    cases = COMPARISON_CASES if args.comparison else (single_case,)
+    config = CASES[single_case]
     pilot = config["scope"] == "pilot"
     if pilot and (args.full or args.extended):
         raise ValueError("Choose a paper case for --full or --extended")
@@ -83,7 +109,9 @@ def bundle(args):
         ["git", "archive", "--format=zip", commit, *SOURCE_FILES], cwd=REPO_ROOT
     )
     train_args, eval_args = [], []
-    if pilot:
+    if args.comparison:
+        train_args, eval_args = COMPARISON_TRAIN_ARGS, COMPARISON_EVAL_ARGS
+    elif pilot:
         train_args = ["--dtype", "float16"]
         eval_args = ["--limit", "4", "--beams", "1", "--max-new-tokens", "16", "--batch-size", "2"]
     elif args.extended:
@@ -96,14 +124,15 @@ def bundle(args):
         eval_args = ["--limit", "4"]
 
     job = {
-        "case": args.case,
+        "cases": cases,
         "commit": commit,
         "archive_sha256": sha256(archive).hexdigest(),
-        "needs_hf_token": config["model_spec"]["repo_id"].startswith("meta-llama/"),
+        "needs_hf_token": any(CASES[case]["model_spec"]["repo_id"].startswith("meta-llama/") for case in cases),
+        "parallel": args.comparison,
         "train_args": train_args, "eval_args": eval_args,
     }
     suffix = "full" if args.full else "extended" if args.extended else "pilot" if pilot else "preflight"
-    title = f"DoRA {args.case} {suffix}"
+    title = "DoRA LLaMA 7B paired comparison" if args.comparison else f"DoRA {single_case} {suffix}"
     slug = title.lower().replace(" ", "-")
     source = HEADER + f"JOB = {job!r}\nSOURCE_ARCHIVE = {b64encode(archive).decode('ascii')!r}\n" + RUNNER
     metadata = {
@@ -122,11 +151,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--owner", required=True)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--case", choices=CASES, default="pilot-dora")
+    parser.add_argument("--case", choices=CASES)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--full", action="store_true", help="Run the complete paper configuration")
     mode.add_argument("--extended", action="store_true", help="Run the 12-step GPU check")
-    bundle(parser.parse_args())
+    mode.add_argument("--comparison", action="store_true", help="Run three matched 20-step LLaMA-7B configurations")
+    args = parser.parse_args()
+    if args.case and args.comparison:
+        parser.error("--comparison selects its own cases")
+    bundle(args)
 
 
 if __name__ == "__main__":
