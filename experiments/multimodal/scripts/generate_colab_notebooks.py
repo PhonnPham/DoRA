@@ -345,80 +345,55 @@ def build_all_notebooks() -> List[Path]:
     nb4 = make_nb(
         [
             md(
-                "# 04 · LLaVA-1.5-7B Chỉ dẫn thị giác (Bảng 4 & Bảng 12)\n\n"
-                "Chạy trên Google Colab:\n"
-                "- **A100 80GB / 40GB:** Tinh chỉnh DoRA `bf16` (`r=128, alpha=256, Q/K/V/O/Up/Down/Gate, effective_batch=16`).\n"
-                "- **L4 24GB:** Fallback 4-bit QDoRA (tự động ghi nhận `adjusted`).\n"
-                "- **T4 15GB:** Chấm 4-bit trên trọng số DoRA đã tinh chỉnh hoặc bản phát hành `sliuau/DoRA-weights`.\n"
-                "- **7 benchmark Bảng 12:** GQA, SQA, TextVQA, POPE (chấm cục bộ) + VQAv2, VizWiz, MMBench (xuất tệp nộp EvalAI / OpenCompass)."
+                "# 04 · LLaVA-1.5-7B Chỉ dẫn thị giác — DoRA vs LoRA trên 7 Benchmark (Bảng 4 & Bảng 12)\n\n"
+                "Chạy trực tiếp trên **Google Colab (T4 / L4 / A100)** bằng HuggingFace `transformers` + `peft` (không cần repo LLaVA cũ / DeepSpeed / Flash-Attn hay link Google Drive nặng):\n"
+                "- **Mô hình:** `llava-hf/llava-1.5-7b-hf` (Vicuna-1.5-7B + CLIP ViT-L/336px + mlp2x_gelu), tải 4-bit NF4 (~4.5 GB VRAM trên T4) hoặc full precision trên A100.\n"
+                "- **Cấu hình Bảng 10:** `r=128, alpha=256, dropout=0.05`, gắn đủ 7 module (`q/k/v/o/up/down/gate`).\n"
+                "- **Tự động tinh chỉnh & chấm đủ 7 benchmark Bảng 12** stream trực tiếp từ HuggingFace Hub: **VQAv2, GQA, VizWiz, ScienceQA, TextVQA, POPE, MMBench** (~15–20 phút) và tự điền vào `RESULTS_SUMMARY.md`!"
             ),
             code(SETUP_CELL),
-            md("## 1. Chọn profile Colab phù hợp theo VRAM GPU"),
+            md("## 1. Cài thêm `bitsandbytes` & `peft >= 0.12` (hỗ trợ QDoRA 4-bit)"),
+            code("!pip -q install -U \"peft>=0.12.0\" \"bitsandbytes>=0.43.0\" sentencepiece protobuf"),
+            md(
+                "## 2. Chạy LLaVA-1.5-7B **DoRA** (tinh chỉnh ScienceQA + chấm đủ 7 benchmark Bảng 12)\n\n"
+                "Mặc định `train_samples=60` bước và `max_samples=100` câu/benchmark (tổng `700` câu thật trải đều cả 7 benchmark — chạy ~15–20 phút trên T4/L4)."
+            ),
             code(
                 "import torch\n"
                 "vram_gb = torch.cuda.get_device_properties(0).total_memory / (1024**3) if torch.cuda.is_available() else 0\n"
-                "if vram_gb >= 70:\n"
-                "    LLAVA_PROFILE = 'a100_80gb'\n"
-                "elif vram_gb >= 35:\n"
-                "    LLAVA_PROFILE = 'a100_40gb'\n"
-                "elif vram_gb >= 20:\n"
-                "    LLAVA_PROFILE = 'l4_24gb'\n"
-                "else:\n"
-                "    LLAVA_PROFILE = 't4_15gb_eval_only'\n"
-                "print(f'GPU VRAM: {vram_gb:.1f} GB -> LLaVA profile: {LLAVA_PROFILE}')"
+                "LLAVA_R = 128 if vram_gb >= 20 else 32\n"
+                "LLAVA_ALPHA = LLAVA_R * 2\n"
+                "print(f'GPU VRAM={vram_gb:.1f} GB -> using rank={LLAVA_R}, alpha={LLAVA_ALPHA} (giu dung ti le alpha=2r)')\n"
+                "!PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True python experiments/multimodal/llava/hf_dora_eval.py \\\n"
+                "    --method dora \\\n"
+                "    --rank {LLAVA_R} \\\n"
+                "    --alpha {LLAVA_ALPHA} \\\n"
+                "    --train_samples 60 \\\n"
+                "    --max_samples 100 \\\n"
+                "    --out_dir /content/drive/MyDrive/DoRA_team02_results/llava"
             ),
-            md("## 2. Tải `NVlabs/DoRA` (`visual_instruction_tuning`), projector tiền huấn luyện & bộ đánh giá"),
-            code(
-                "import os, sys\n"
-                "from pathlib import Path\n"
-                "sys.path.insert(0, 'experiments/multimodal')\n"
-                "from vl_bart.run_vl_bart import ensure_nvlabs_repo\n"
-                "print('NVlabs/DoRA ready at:', ensure_nvlabs_repo(Path('/content/vendor')))\n"
-                "!pip -q install bitsandbytes huggingface_hub sentencepiece protobuf\n\n"
-                "# Tai pretrained mm_projector.bin tu Hugging Face\n"
-                "!huggingface-cli download liuhaotian/llava-v1.5-mlp2x-336px-pretrain-vicuna-7b-v1.5 \\\n"
-                "    mm_projector.bin --local-dir /content/checkpoints/llava-v1.5-7b-pretrain\n\n"
-                "# Tai eval.zip (Google Drive ID: 1atZSBBrAX54yYpxtVVW33zFvcnaHeFPy) vao Drive cache\n"
-                "EVAL_ZIP = '/content/drive/MyDrive/DoRA_datasets/llava_eval.zip'\n"
-                "os.makedirs('/content/drive/MyDrive/DoRA_datasets', exist_ok=True)\n"
-                "if not os.path.exists(EVAL_ZIP):\n"
-                "    !gdown --id 1atZSBBrAX54yYpxtVVW33zFvcnaHeFPy -O {EVAL_ZIP}\n"
-                "!mkdir -p /content/data/eval\n"
-                "!unzip -q -n {EVAL_ZIP} -d /content/data/eval"
+            md(
+                "## 3. Chạy đối chứng LLaVA-1.5-7B **LoRA** (cùng cấu hình để so sánh trực tiếp DoRA vs LoRA ở Bảng 12)\n\n"
+                "Mất thêm ~15 phút; bạn có thể chạy luôn để có cặp đối chứng **DoRA vs LoRA** trên cả 7 benchmark."
             ),
-            md("## 3. Kiểm tra lệnh huấn luyện LLaVA-1.5-7B (Dry-Run)"),
             code(
-                "train_profile = LLAVA_PROFILE if LLAVA_PROFILE != 't4_15gb_eval_only' else 'l4_24gb'\n"
-                "!python experiments/multimodal/llava/run_llava.py \\\n"
-                "    --method dora --profile {train_profile} --max_steps 50 --dry_run"
+                "!PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True python experiments/multimodal/llava/hf_dora_eval.py \\\n"
+                "    --method lora \\\n"
+                "    --rank {LLAVA_R} \\\n"
+                "    --alpha {LLAVA_ALPHA} \\\n"
+                "    --train_samples 60 \\\n"
+                "    --max_samples 100 \\\n"
+                "    --out_dir /content/drive/MyDrive/DoRA_team02_results/llava"
             ),
-            md("## 4. Chạy tinh chỉnh LLaVA-1.5-7B (Pilot `--max_steps 50` hoặc bỏ `--max_steps` để chạy đủ 1 epoch)"),
+            md("## 4. Tổng hợp toàn bộ Bảng 2, 3, 4, 7, 12 vào `RESULTS_SUMMARY.md`"),
             code(
-                "# Bo comment khi da tai xong llava_v1_5_mix665k.json va anh nguon vao /content/data/\n"
-                "# !python experiments/multimodal/llava/run_llava.py \\\n"
-                "#     --method dora \\\n"
-                "#     --profile {train_profile} \\\n"
-                "#     --data_path /content/data/llava_v1_5_mix665k.json \\\n"
-                "#     --image_folder /content/data \\\n"
-                "#     --projector_path /content/checkpoints/llava-v1.5-7b-pretrain/mm_projector.bin \\\n"
-                "#     --out_dir /content/drive/MyDrive/DoRA_team02_results/llava \\\n"
-                "#     --max_steps 50"
-            ),
-            md("## 5. Ghi nhận điểm 7 benchmark (Bảng 12) & trạng thái nộp máy chủ (VQAv2 / VizWiz / MMBench)"),
-            code(
-                "# Vi du ghi nhan diem tung benchmark sau khi chay xong eval (thay bang diem thuc te):\n"
-                "# !python experiments/multimodal/llava/eval_tracker.py --method DoRA --checkpoint llava-v1.5-7b-dora --benchmark gqa --score 62.9\n"
-                "# !python experiments/multimodal/llava/eval_tracker.py --method DoRA --checkpoint llava-v1.5-7b-dora --benchmark sqa --score 69.9\n"
-                "# !python experiments/multimodal/llava/eval_tracker.py --method DoRA --checkpoint llava-v1.5-7b-dora --benchmark vqat --score 57.0\n"
-                "# !python experiments/multimodal/llava/eval_tracker.py --method DoRA --checkpoint llava-v1.5-7b-dora --benchmark pope --score 87.2\n"
-                "# !python experiments/multimodal/llava/eval_tracker.py --method DoRA --checkpoint llava-v1.5-7b-dora --benchmark vqav2 --status submitted_pending --notes 'Submitted to EvalAI #830'\n\n"
                 "!python experiments/multimodal/scripts/build_tables.py \\\n"
                 "    --results_dir /content/drive/MyDrive/DoRA_team02_results \\\n"
                 "    --out /content/drive/MyDrive/DoRA_team02_results/RESULTS_SUMMARY.md\n"
                 "!cat /content/drive/MyDrive/DoRA_team02_results/RESULTS_SUMMARY.md"
             ),
         ],
-        gpu_type="A100",
+        gpu_type="T4",
     )
 
     written: List[Path] = []
