@@ -113,3 +113,20 @@ python -m experiments.commonsense.paired_report \
 ```
 
 Khi tải output về để tạo báo cáo, giữ `run.json`, `train.jsonl`, `test/evaluation.json` và tám tệp dự đoán `test/*.jsonl` cho từng cấu hình. Báo cáo xuất HTML tự chứa, cấu hình và log JSON, cùng dự đoán theo ID.
+
+### Kiểm tra rank thấp và mục tiêu huấn luyện
+
+Giữ BoolQ, PIQA và ARC-e vì chúng kiểm tra ba kiểu nhãn và có các hàng đối chiếu rank 4, 8 và 32 trong Bảng 15. Các số rank 32 trên ba bộ này cũng có ở Bảng 1. Chấm đúng 40 câu cố định mỗi bộ, trong đó giữ 20 câu từ lượt trước. Tính trung bình tham chiếu của bài báo trên cùng ba bộ. [DoRA v6](https://arxiv.org/html/2402.09353v6)
+
+Cả bốn cấu hình dùng 896 mẫu train, 120 mẫu dev, 56 bước thử và LR 2e−4 theo script LLaMA-7B. Cặp DoRA rank 32 nhận cùng tensor đầu vào, chỉ thay cách tính loss toàn chuỗi hoặc loss đáp án. Hai rank 4 và 8 dùng loss đáp án. Với prompt vượt cutoff, cả bốn lượt giữ phần đuôi chứa đáp án. Micro-batch 1 và warmup 4 giúp chạy trong ngân sách. Từ tốc độ DoRA rank 32 đo trước đó, dự kiến khoảng 50–55 phút trên hai T4 và đặt giới hạn một giờ.
+
+```sh
+python -m experiments.commonsense.audit_focus --output runs/commonsense/focus-audit.json
+python -m experiments.commonsense.kaggle_bundle --owner <kaggle-username> \
+  --focused --output runs/commonsense/kaggle-focused-ranks
+kaggle kernels push -p runs/commonsense/kaggle-focused-ranks --accelerator NvidiaTeslaT4 -t 3600
+python -m experiments.commonsense.focused_report \
+  --runs-dir runs/commonsense/kaggle-focused-ranks-output \
+  --audit runs/commonsense/focus-audit.json --output runs/commonsense/focused-report \
+  --notebook-url <kaggle-notebook-url>
+```

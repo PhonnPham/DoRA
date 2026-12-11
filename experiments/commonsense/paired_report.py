@@ -25,7 +25,7 @@ def read_lines(path):
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
 
 
-def read_case(folder, case):
+def read_case(folder, case, tasks=TASKS):
     run = read_json(folder / "run.json")
     evaluation = read_json(folder / "test/evaluation.json")
     steps = read_lines(folder / "train.jsonl")
@@ -33,10 +33,10 @@ def read_case(folder, case):
         raise ValueError(f"{case} needs a completed train and test run")
     if run["config"] != evaluation["config"] or run["split_sha256"] != evaluation["split_sha256"]:
         raise ValueError(f"{case} does not match its training configuration and split")
-    if set(evaluation["tasks"]) != set(TASKS) or len(steps) != run["optimizer_step_attempts"]:
+    if set(evaluation["tasks"]) != set(tasks) or len(steps) != run["optimizer_step_attempts"]:
         raise ValueError(f"{case} has incomplete test tasks or training log")
     predictions = {}
-    for task in TASKS:
+    for task in tasks:
         rows = read_lines(folder / "test" / f"{task}.jsonl")
         by_id = {row["id"]: row for row in rows}
         metrics = evaluation["tasks"][task]
@@ -52,9 +52,9 @@ def read_case(folder, case):
     return {"run": run, "test": evaluation, "training_log": steps}, predictions
 
 
-def paired_difference(left, right):
+def paired_difference(left, right, tasks=TASKS):
     differences = []
-    for task in TASKS:
+    for task in tasks:
         left_rows, right_rows = left[task], right[task]
         if left_rows.keys() != right_rows.keys():
             raise ValueError(f"Paired runs contain different test IDs for {task}")
@@ -78,9 +78,9 @@ def paired_difference(left, right):
     }
 
 
-def experiment_signature(record):
+def experiment_signature(record, varying=()):
     run, evaluation = record["run"], record["test"]
-    group_keys = {"id", "method", "rank", "alpha"}
+    group_keys = {"id", "method", "rank", "alpha", *varying}
     settings = {key: value for key, value in run["config"].items() if key not in group_keys}
     return (settings, run["split_sha256"], run["train_rows"], run["dev_rows"],
             evaluation["protocol"], run["environment"]["commit"], run["environment"]["device_name"])
@@ -88,10 +88,15 @@ def experiment_signature(record):
 
 def write_report(output, records, pairs, paper, url, session_seconds=None):
     task_rows, overall = [], []
+    references = {row["case"]: row for row in REFERENCE["tables"]["15"] if row["case"] in records}
     first = records[COMPARISON_CASES[0]]
     for task, label in zip(TASKS, TASK_NAMES, strict=True):
-        task_rows.append([label, *(f"{m['correct']}/{m['count']} ({m['invalid']} sai định dạng)"
-                                  for m in (records[case]["test"]["tasks"][task] for case in COMPARISON_CASES))])
+        cells = []
+        for case in COMPARISON_CASES:
+            measured = records[case]["test"]["tasks"][task]["accuracy"] * 100
+            reference = references[case][task]
+            cells.append(f"{number(measured)} / {number(reference)} / {number(measured - reference)}")
+        task_rows.append([label, *cells])
     for case, record in records.items():
         run, evaluation = record["run"], record["test"]
         updates = sum(row["optimizer_applied"] and row["lr"] > 0 for row in record["training_log"])
@@ -144,6 +149,7 @@ Alpha bằng hai lần rank, giữ cùng tỷ lệ scale adapter.</p></section>
 <p>{duration}Số bài báo là mốc trên bộ test đầy đủ. Phút đo dưới đây gồm thời gian train và chấm, tính từ log của từng case.</p>
 {table(['Cấu hình', 'Đúng', 'Accuracy nhóm (%)', 'Bảng 15 (%)', 'Sai định dạng', 'Bước có cập nhật', 'Tham số học', 'Dev loss', 'VRAM (GiB)', 'Phút'], overall)}
 <h3>Kết quả từng bộ</h3>
+<p>Mỗi ô ghi accuracy nhóm (%), accuracy Bảng 15 (%) và chênh lệch (điểm phần trăm), theo thứ tự.</p>
 {table(['Bộ dữ liệu', *(LABELS[case] for case in COMPARISON_CASES)], task_rows)}
 <h3>Đối chiếu theo từng câu test chung</h3>
 {table(['Cặp so sánh', 'Δ nhóm (điểm %)', 'Khoảng tin cậy 95%', 'Chỉ vế trái đúng / chỉ vế phải đúng', 'Δ Bảng 15 (điểm %)'], pair_rows)}
