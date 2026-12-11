@@ -72,6 +72,10 @@ def build_cases():
     add("focus-dora-r32-inputs", "llama-7b", "dora", 32, **focused)
     for rank in (32, 4, 8):
         add(f"focus-dora-r{rank}-answer", "llama-7b", "dora", rank, train_on_inputs=False, **focused)
+    for rank in (4, 8):
+        add(f"focus-dora-r{rank}-inputs", "llama-7b", "dora", rank, **focused)
+    longer = {**focused, "train_limit": 1536, "max_steps": 96, "eval_steps": 48, "save_steps": 48}
+    add("focus-dora-r32-inputs-longer", "llama-7b", "dora", 32, **longer)
 
     pilot = {
         "scope": "pilot",
