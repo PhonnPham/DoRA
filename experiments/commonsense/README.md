@@ -20,3 +20,23 @@ Corpus theo thứ tự BoolQ, PIQA, SIQA, HellaSwag, WinoGrande, ARC-c, ARC-e v�
 không hoàn lại bằng seed 42 và phân bổ theo tỷ lệ nguồn. Các mẫu dev cùng các prompt trùng với test
 bị loại khỏi danh sách ứng viên. Manifest lưu ID, hash từng mẫu, số lượng mỗi nguồn và checksum file
 train dùng chung cho hai mô hình. [LLM-Adapters](https://github.com/AGI-Edgerunners/LLM-Adapters/tree/816657208af4db747803f87ba40a4c71383fed7a)
+
+## Experiment 1 · Đánh giá adapter của tác giả
+
+Mỗi checkpoint tác giả được ghim theo revision và SHA-256. Cấu hình thực tế của cả hai là DoRA rank 16,
+alpha 32. Script đổi tensor độ lớn từ định dạng PEFT cũ sang định dạng hiện tại, rồi so khớp toàn bộ
+tên và shape với adapter gắn vào backbone. Revision base của nhóm lấy từ `inputs.json`. Metadata adapter
+công bố ghi ID base và không ghi revision. [Adapter của tác giả](https://huggingface.co/sliuau/DoRA-weights/tree/c266e51523330848a9ea493054a43af7dfa737be/llama_dora_commonsense_checkpoints)
+
+```sh
+python -m pip install -r experiments/commonsense/requirements-study.txt
+python -m experiments.commonsense.study_model --model llama2-7b
+python -m experiments.commonsense.study_eval --experiment reproduction --model llama2-7b --smoke 20
+python -m experiments.commonsense.study_eval --experiment reproduction --model llama2-7b
+```
+
+Dùng PyTorch CUDA từ 2.6 để nạp adapter `.bin` đã xác minh. Bản FP16 gộp adapter trước khi chấm. Với
+LLaMA3-8B trên hai T4, thêm `--placement balanced`. Nếu cần hạ bộ nhớ, dùng `--precision nf4` trong
+thư mục output riêng và báo cáo thay đổi. Chấm beam 4, tối đa 32 token mới, batch 1 và parser theo mã
+tác giả. Thứ tự là BoolQ, PIQA, ARC-c, HellaSwag. `--tasks` chạy tiếp từng bộ nếu cần. Chạy lại cùng
+lệnh trong cùng thư mục để tiếp tục từ chunk đã lưu. Dùng `--budget-seconds` để dừng trước giới hạn phiên.

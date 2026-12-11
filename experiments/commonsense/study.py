@@ -2,6 +2,8 @@
 
 import hashlib
 import json
+from contextlib import contextmanager
+import fcntl
 from pathlib import Path
 
 from .cases import INPUTS
@@ -25,3 +27,14 @@ def model_spec(model):
 def fingerprint(value):
     body = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(body.encode("utf-8")).hexdigest()
+
+
+@contextmanager
+def locked_run(directory):
+    directory.mkdir(parents=True, exist_ok=True)
+    with (directory / ".lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise ValueError(f"A process is already writing {directory}") from error
+        yield
