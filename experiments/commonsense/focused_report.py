@@ -7,7 +7,8 @@ import json
 from pathlib import Path
 from statistics import mean
 
-from .kaggle_bundle import FOCUSED_CASES, FOCUSED_TASKS
+from .cases import CASES
+from .kaggle_bundle import FOCUSED_CASES, FOCUSED_FOLLOW_UP, FOCUSED_TASKS
 from .matrix import REFERENCE
 from .paired_report import experiment_signature, paired_difference, read_case, read_json, read_lines
 from .prepare_data import REPO_ROOT
@@ -16,6 +17,8 @@ from .report_html import STYLE, number, table
 
 LABELS = dict(zip(FOCUSED_CASES, ("Rank 32 · loss toàn chuỗi", "Rank 32 · loss đáp án",
                                 "Rank 4 · loss đáp án", "Rank 8 · loss đáp án"), strict=True))
+LABELS.update(dict(zip(FOCUSED_FOLLOW_UP, ("Rank 4 · loss toàn chuỗi", "Rank 32 · loss toàn chuỗi, 96 bước",
+                                          "Rank 8 · loss toàn chuỗi"), strict=True)))
 LABELS["previous"] = "Rank 32 · lượt 20 bước"
 TASK_LABELS = dict(zip(FOCUSED_TASKS, ("BoolQ", "PIQA", "ARC-e"), strict=True))
 PAPER = {row["rank"]: row for row in REFERENCE["tables"]["15"]
@@ -54,7 +57,7 @@ def build_summary(records, predictions):
     return rows
 
 
-def render_report(records, rows, pairs, audit, url, seconds):
+def render_report(records, rows, pairs, audit, url, seconds, follow_up_url=None):
     details, overall = [], []
     for row in rows:
         details.append([LABELS[row["case"]], TASK_LABELS[row["task"]], f"{row['correct']}/{row['count']}",
@@ -77,6 +80,17 @@ def render_report(records, rows, pairs, audit, url, seconds):
     answer_share = 100 * audit["previous_answer_tokens"] / audit["previous_supervised_tokens"]
     overlap = sum(audit["focus_test_overlaps_with_train_or_dev"].values())
     session = f"Phiên Kaggle mất {number(seconds / 60)} phút theo log. " if seconds is not None else ""
+    follow_up = ""
+    if follow_up_url:
+        longer = records["focus-dora-r32-inputs-longer"]["run"]
+        follow_up = (
+            f"<p>Đợt tiếp theo giữ loss toàn chuỗi cho rank 4 và 8 để đối chiếu với rank 32, dùng cùng 56 bước. "
+            f"Lượt rank 32 dài hơn dùng {longer['train_rows']} mẫu train và {longer['optimizer_step_attempts']} bước. "
+            f"Adapter được chọn theo dev loss ở bước {longer['best_step']}. Mã đợt này được ghim tại "
+            f"<code>{escape(longer['environment']['commit'])}</code>. "
+            f'<a href="{escape(follow_up_url)}">Notebook đợt tiếp theo</a></p>'
+        )
+        session = f"Tổng thời lượng hai phiên Kaggle là {number(seconds / 60)} phút theo log. " if seconds else ""
     first = records[FOCUSED_CASES[0]]["run"]
     spec = first["config"]["model_spec"]
     return f"""<!doctype html>
@@ -93,7 +107,7 @@ LLaMA-7B DoRA của Bảng 1. <a href="https://arxiv.org/html/2402.09353v6">DoRA
 <section><h2>2. Phương pháp</h2>
 <p>Giữ checkpoint {escape(spec['repo_id'])} ở <code>{escape(spec['revision'])}</code>, AdamW, batch hiệu dụng 16,
 dropout 0,05, cutoff 256, năm lớp đích và giải mã beam 4. Chọn LR 2e−4 theo script LLaMA-7B của tác giả.
-Mỗi cấu hình chạy 56 bước trên 896 train và dùng 120 dev. Micro-batch 1, warmup 4 và α = 2 × rank.
+Cấu hình chuẩn của loạt chạy ngắn dùng 56 bước trên 896 train và 120 dev. Micro-batch 1, warmup 4 và α = 2 × rank.
 Mỗi bộ test dùng 40 câu cố định với seed 42, chấm bằng parser gốc.
 <a href="https://raw.githubusercontent.com/NVlabs/DoRA/7e2f10abbe8efe212c8fca1d983ae1d04ef13a18/commonsense_reasoning/llama_7B_Dora.sh">Script tác giả</a></p>
 <p>Cặp rank 32 nhận cùng token đầu vào. Khi prompt vượt cutoff, cả hai giữ phần đuôi để bảo toàn câu trả lời.
@@ -118,6 +132,7 @@ DoRA rank 16 sinh cùng nhãn <code>answer1</code> cho cả 20 câu ARC-e, cho t
 <p>Trên 60 câu chung với lượt trước, {escape(' và '.join(improvements))}.
 Đối chiếu này phản ánh đồng thời thay đổi về số mẫu train, learning rate, cắt prompt và warmup.
 Cặp rank 32 mới giữ các yếu tố đó giống nhau để kiểm tra riêng loss đáp án.</p>
+{follow_up}
 </section>
 <p><a href="{escape(url)}">Notebook Kaggle</a></p>
 </main></body></html>
@@ -130,32 +145,53 @@ def main():
     parser.add_argument("--audit", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--notebook-url", required=True)
+    parser.add_argument("--follow-up-runs-dir", type=Path)
+    parser.add_argument("--follow-up-url")
     args = parser.parse_args()
+    if bool(args.follow_up_runs_dir) != bool(args.follow_up_url):
+        parser.error("Provide both follow-up output directory and URL")
 
     runs = {case: read_case(args.runs_dir / case, case, FOCUSED_TASKS) for case in FOCUSED_CASES}
     records = {case: value[0] for case, value in runs.items()}
     signatures = [experiment_signature(record, varying=("train_on_inputs",)) for record in records.values()]
     if any(signature != signatures[0] for signature in signatures):
         raise ValueError("The focused runs must share the same data and setup")
+    if args.follow_up_runs_dir:
+        extra = {case: read_case(args.follow_up_runs_dir / case, case, FOCUSED_TASKS) for case in FOCUSED_FOLLOW_UP}
+        for case, (record, _) in extra.items():
+            if record["run"]["config"] != CASES[case]:
+                raise ValueError(f"Follow-up configuration mismatch for {case}")
+            _, split, _, _, protocol, _, device = experiment_signature(record)
+            if (split, protocol, device) != (signatures[0][1], signatures[0][4], signatures[0][6]):
+                raise ValueError(f"Follow-up changed the split, decoding or GPU for {case}")
+        runs.update(extra)
+        records.update({case: value[0] for case, value in extra.items()})
     predictions = {case: value[1] for case, value in runs.items()}
     base = REPO_ROOT / "experiments/commonsense/results/paired/predictions.jsonl"
     predictions["previous"] = old_predictions(base)
     full, answer, rank4, rank8 = FOCUSED_CASES
     targets = [(full, "previous"), (answer, "previous"), (answer, full), (answer, rank4), (answer, rank8)]
+    if args.follow_up_runs_dir:
+        low4, longer, low8 = FOCUSED_FOLLOW_UP
+        targets += [(full, low4), (full, low8), (longer, full), (longer, "previous")]
     pairs = [compare_pair(left, right, predictions) for left, right in targets]
     rows = build_summary(records, predictions)
     audit = read_json(args.audit)
-    logs = list(args.runs_dir.glob("*.log"))
-    seconds = max((event["time"] for event in read_json(logs[0])), default=None) if len(logs) == 1 else None
+    folders = [args.runs_dir]
+    if args.follow_up_runs_dir:
+        folders.append(args.follow_up_runs_dir)
+    logs = [path for folder in folders for path in folder.glob("*.log")]
+    seconds = sum(max(event["time"] for event in read_json(path)) for path in logs) if len(logs) == len(folders) else None
 
     args.output.mkdir(parents=True, exist_ok=False)
-    (args.output / "report.html").write_text(render_report(records, rows, pairs, audit, args.notebook_url, seconds),
-                                             encoding="utf-8")
-    summary = {"notebook_url": args.notebook_url, "session_seconds": seconds, "audit": audit,
+    html = render_report(records, rows, pairs, audit, args.notebook_url, seconds, args.follow_up_url)
+    (args.output / "report.html").write_text(html, encoding="utf-8")
+    summary = {"notebook_url": args.notebook_url, "follow_up_url": args.follow_up_url,
+               "session_seconds": seconds, "audit": audit,
                "results": records, "paper_comparisons": rows, "paired_comparisons": pairs}
     (args.output / "summary.json").write_text(json.dumps(summary, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     with (args.output / "predictions.jsonl").open("w", encoding="utf-8") as output:
-        for case in FOCUSED_CASES:
+        for case in records:
             for task, answers in predictions[case].items():
                 for row in answers.values():
                     output.write(json.dumps({"case": case, "task": task, **row}, ensure_ascii=False) + "\n")

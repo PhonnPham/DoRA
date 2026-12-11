@@ -130,3 +130,8 @@ python -m experiments.commonsense.focused_report \
   --audit runs/commonsense/focus-audit.json --output runs/commonsense/focused-report \
   --notebook-url <kaggle-notebook-url>
 ```
+
+`--follow-up` giữ loss toàn chuỗi cho rank 4 và 8 với cùng 56 bước. Nó chạy thêm rank 32 trên 1.536
+mẫu train với 96 bước, chọn adapter theo dev loss tại bước 48 hoặc 96. Trong cấp phát hai T4,
+một card chạy hai rank thấp tuần tự và card còn lại chạy rank 32. Giới hạn phiên gợi ý là 3.180 giây.
+Để gộp hai phiên, truyền output và URL của phiên sau vào `--follow-up-runs-dir` và `--follow-up-url`.
