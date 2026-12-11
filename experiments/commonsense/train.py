@@ -26,8 +26,9 @@ def batches(rows, batch_size):
         yield rows[start:start + batch_size]
 
 
-def model_batch(tokenizer, rows, max_length, device):
-    batch = training_batch(tokenizer, rows, max_length)
+def model_batch(tokenizer, rows, config, device):
+    batch = training_batch(tokenizer, rows, config["max_length"], train_on_inputs=config["train_on_inputs"],
+                           preserve_answer=config.get("preserve_answer", False))
     tokens = sum(sum(label != -100 for label in seq[1:]) for seq in batch["labels"])
     return {key: torch.tensor(value, device=device) for key, value in batch.items()}, tokens
 
@@ -44,7 +45,7 @@ def dev_loss(model, tokenizer, dev, config, device):
     loss_sum = 0.0
     token_count = 0
     for chunk in batches(dev, config["micro_batch_size"]):
-        batch, tokens = model_batch(tokenizer, chunk, config["max_length"], device)
+        batch, tokens = model_batch(tokenizer, chunk, config, device)
         with autocast(config, device):
             loss = model(**batch, use_cache=False).loss
         loss_sum += loss.item() * tokens
@@ -141,7 +142,7 @@ def train(args):
                 break
             model.train()
             batch_rows = [train_rows[index] for index in indices]
-            micro_batches = [model_batch(tokenizer, part, config["max_length"], device)
+            micro_batches = [model_batch(tokenizer, part, config, device)
                              for part in batches(batch_rows, config["micro_batch_size"])]
             tokens = sum(count for _, count in micro_batches)
             optimizer.zero_grad(set_to_none=True)

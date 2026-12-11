@@ -45,22 +45,40 @@ def instruction_prompt(row, *, training=False):
     return prompt + row["output"] if training else prompt
 
 
-def training_batch(tokenizer, rows, max_length):
-    encoded = [
-        tokenizer(instruction_prompt(row, training=True), truncation=True, max_length=max_length)["input_ids"]
-        for row in rows
-    ]
-    for ids in encoded:
+def training_batch(tokenizer, rows, max_length, *, train_on_inputs=True, preserve_answer=False):
+    encoded = []
+    for row in rows:
+        prompt = instruction_prompt(row, training=True)
+        if train_on_inputs and not preserve_answer:
+            ids = tokenizer(prompt, truncation=True, max_length=max_length)["input_ids"]
+            prompt_length = 0
+        else:
+            prefix = instruction_prompt({**row, "output": ""}, training=True)
+            prefix_ids = tokenizer(prefix, truncation=False, max_length=None)["input_ids"]
+            ids = tokenizer(prompt, truncation=False, max_length=None)["input_ids"]
+            prompt_length = 0
+            for prefix_id, full_id in zip(prefix_ids, ids):
+                if prefix_id != full_id:
+                    break
+                prompt_length += 1
+            if prompt_length == len(ids) or len(ids) - prompt_length >= max_length:
+                raise ValueError("The answer must leave room for at least one preceding token")
+            if len(ids) > max_length:
+                prompt_length -= len(ids) - max_length
+                ids = ids[-max_length:]
+            if train_on_inputs:
+                prompt_length = 0
         if tokenizer.eos_token_id is not None and len(ids) < max_length and ids[-1] != tokenizer.eos_token_id:
             ids.append(tokenizer.eos_token_id)
+        encoded.append((ids, prompt_length))
 
-    width = ((max(map(len, encoded)) + 7) // 8) * 8
+    width = ((max(len(ids) for ids, _ in encoded) + 7) // 8) * 8
     batch = {"input_ids": [], "attention_mask": [], "labels": []}
-    for ids in encoded:
+    for ids, prompt_length in encoded:
         padding = width - len(ids)
         batch["input_ids"].append([tokenizer.pad_token_id] * padding + ids)
         batch["attention_mask"].append([0] * padding + [1] * len(ids))
-        batch["labels"].append([-100] * padding + ids)
+        batch["labels"].append([-100] * (padding + prompt_length) + ids[prompt_length:])
     return batch
 
 

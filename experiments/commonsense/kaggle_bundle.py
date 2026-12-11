@@ -18,6 +18,9 @@ COMPARISON_TRAIN_ARGS = ["--train-limit", "320", "--dev-limit", "24", "--max-ste
                          "--micro-batch-size", "1", "--warmup-steps", "1", "--learning-rate", "0.0001",
                          "--fp16-init-scale", "1024"]
 COMPARISON_EVAL_ARGS = ["--limit", "20"]
+FOCUSED_CASES = ("focus-dora-r32-inputs", "focus-dora-r32-answer", "focus-dora-r4-answer", "focus-dora-r8-answer")
+FOCUSED_TASKS = ("boolq", "piqa", "arc_e")
+FOCUSED_EVAL_ARGS = ["--limit", "40", "--tasks", *FOCUSED_TASKS]
 SOURCE_FILES = (
     "src/dora.py",
     *(f"experiments/commonsense/{name}" for name in (
@@ -96,7 +99,7 @@ else:
 
 def bundle(args):
     single_case = args.case or "pilot-dora"
-    cases = COMPARISON_CASES if args.comparison else (single_case,)
+    cases = FOCUSED_CASES if args.focused else COMPARISON_CASES if args.comparison else (single_case,)
     config = CASES[single_case]
     pilot = config["scope"] == "pilot"
     if pilot and (args.full or args.extended):
@@ -109,7 +112,9 @@ def bundle(args):
         ["git", "archive", "--format=zip", commit, *SOURCE_FILES], cwd=REPO_ROOT
     )
     train_args, eval_args = [], []
-    if args.comparison:
+    if args.focused:
+        eval_args = FOCUSED_EVAL_ARGS
+    elif args.comparison:
         train_args, eval_args = COMPARISON_TRAIN_ARGS, COMPARISON_EVAL_ARGS
     elif pilot:
         train_args = ["--dtype", "float16"]
@@ -128,11 +133,12 @@ def bundle(args):
         "commit": commit,
         "archive_sha256": sha256(archive).hexdigest(),
         "needs_hf_token": any(CASES[case]["model_spec"]["repo_id"].startswith("meta-llama/") for case in cases),
-        "parallel": args.comparison,
+        "parallel": args.comparison or args.focused,
         "train_args": train_args, "eval_args": eval_args,
     }
     suffix = "full" if args.full else "extended" if args.extended else "pilot" if pilot else "preflight"
-    title = "DoRA LLaMA 7B paired comparison" if args.comparison else f"DoRA {single_case} {suffix}"
+    title = ("DoRA LLaMA 7B focused ranks" if args.focused else
+             "DoRA LLaMA 7B paired comparison" if args.comparison else f"DoRA {single_case} {suffix}")
     slug = title.lower().replace(" ", "-")
     source = HEADER + f"JOB = {job!r}\nSOURCE_ARCHIVE = {b64encode(archive).decode('ascii')!r}\n" + RUNNER
     metadata = {
@@ -156,9 +162,10 @@ def main():
     mode.add_argument("--full", action="store_true", help="Run the complete paper configuration")
     mode.add_argument("--extended", action="store_true", help="Run the 12-step GPU check")
     mode.add_argument("--comparison", action="store_true", help="Run three matched 20-step LLaMA-7B configurations")
+    mode.add_argument("--focused", action="store_true", help="Run four focused 56-step DoRA configurations")
     args = parser.parse_args()
-    if args.case and args.comparison:
-        parser.error("--comparison selects its own cases")
+    if args.case and (args.comparison or args.focused):
+        parser.error("Comparison modes select their own cases")
     bundle(args)
 
 
