@@ -17,20 +17,21 @@ from .prepare_data import sha256
 from .runtime import positive_int, write_json
 from .study import CONFIG, DEFAULT_DATA, DEFAULT_STUDY, EXPERIMENTS, MODELS, TASKS, locked_run, model_spec
 from .study_model import load_base, load_official_adapter, logical_parameter_counts, memory_peaks, official_files, record_environment, reset_memory_tracking
+from .study_verified_base import base_distribution
 
 
 @torch.inference_mode()
-def predict(model, tokenizer, instruction, protocol):
-    prompt = instruction_prompt({"instruction": instruction, "input": ""})
+def predict_batch(model, tokenizer, instructions, protocol):
+    prompts = [instruction_prompt({"instruction": instruction, "input": ""}) for instruction in instructions]
     device = model.get_input_embeddings().weight.device
-    inputs = tokenizer(prompt, return_tensors="pt", return_token_type_ids=False).to(device)
+    inputs = tokenizer(prompts, padding=True, return_tensors="pt", return_token_type_ids=False).to(device)
     defaults = model.generation_config
     decoding = GenerationConfig(num_beams=protocol["beams"], do_sample=False,
                                 bos_token_id=defaults.bos_token_id, eos_token_id=defaults.eos_token_id,
                                 pad_token_id=tokenizer.pad_token_id)
     generated = model.generate(**inputs, generation_config=decoding, max_new_tokens=protocol["max_new_tokens"])
-    response = tokenizer.decode(generated[0], skip_special_tokens=True).split("### Response:")[-1].strip()
-    return response
+    decoded = tokenizer.batch_decode(generated, skip_special_tokens=True)
+    return [response.split("### Response:")[-1].strip() for response in decoded]
 
 
 def adapter_source(args):
@@ -97,10 +98,11 @@ def export_predictions(output, task, chunks):
 def execute(args, output):
     started = perf_counter()
     path, source = adapter_source(args)
-    protocol = {**CONFIG["evaluation"], "limit_per_task": args.smoke, "seed": 42, "decode": "generation"}
+    protocol = {**CONFIG["evaluation"], "batch_size": args.batch_size, "limit_per_task": args.smoke,
+                "seed": 42, "decode": "generation"}
     spec = model_spec(args.model)
     dataset = CommonsenseData(args.data_dir)
-    identity = {"experiment": args.experiment, "model": args.model, "base": spec,
+    identity = {"experiment": args.experiment, "model": args.model, "base": spec, "base_distribution": base_distribution(args.model),
                 "adapter_sha256": source["weights_sha256"], "adapter_config_sha256": source["config_sha256"],
                 "dataset_revision": dataset.spec["revision"], "split_sha256": sha256(args.data_dir / "splits.json"),
                 "protocol": protocol, "precision": args.precision, "placement": args.placement, "chunk_size": args.chunk_size,
@@ -138,15 +140,20 @@ def execute(args, output):
         if record["tasks"][task]["count"] == len(items[task]):
             export_predictions(output, task, chunks)
     if remaining:
+        env = record_environment(output)
+        previous_environment = record.get("environment")
+        if previous_environment and any(env[field] != previous_environment[field] for field in ("commit", "packages", "gpus")):
+            raise ValueError("Evaluation resume requires the same source, dependencies and GPU placement")
         base, tokenizer = load_base(args.model, args.precision, args.placement)
         if args.experiment == "reproduction":
             model = load_official_adapter(base, path, source)
         else:
             model = PeftModel.from_pretrained(base, path, is_trainable=False)
         adapter_count, total_count = logical_parameter_counts(model)
-        record.update(environment=record_environment(output), adapter_params=adapter_count, total_params=total_count,
+        record.update(environment=env, adapter_params=adapter_count, total_params=total_count,
                       rank=model.peft_config["default"].r, merged=args.precision == "fp16",
                       adapter_bytes=(path if path.is_file() else path / "adapter_model.safetensors").stat().st_size)
+        save_metrics()
         reset_memory_tracking()
         model.eval()
         if record["merged"]:
@@ -163,11 +170,13 @@ def execute(args, output):
                     return
                 beginning = perf_counter()
                 rows = []
-                for sample_id, item in chunk:
-                    response = predict(model, tokenizer, item["instruction"], protocol)
-                    answer = answer_from_response(task, response)
-                    rows.append({"id": sample_id, "gold": item["answer"], "response": response,
-                                 "prediction": answer, "correct": answer == item["answer"]})
+                for index in range(0, len(chunk), args.batch_size):
+                    batch = chunk[index:index + args.batch_size]
+                    responses = predict_batch(model, tokenizer, [item["instruction"] for _, item in batch], protocol)
+                    for (sample_id, item), response in zip(batch, responses, strict=True):
+                        answer = answer_from_response(task, response)
+                        rows.append({"id": sample_id, "gold": item["answer"], "response": response,
+                                     "prediction": answer, "correct": answer == item["answer"]})
                 payload = {"seconds": perf_counter() - beginning, "rows": rows}
                 write_json(directory / f"{len(past):06}.json", payload)
                 past.append(payload)
@@ -178,6 +187,10 @@ def execute(args, output):
                         peaks[key] = {field: max(values[field], value) for field, value in peaks[key].items()}
                 record["peak_vram"] = peaks
                 save_metrics()
+                count = record["tasks"][task]["count"]
+                if count % (8 * args.chunk_size) == 0:
+                    print(f"{task}: {count}/{len(items[task])}, "
+                          f"ETA {record['tasks'][task]['eta_seconds'] / 60:.1f} min", flush=True)
             export_predictions(output, task, saved[task])
             print(task, record["tasks"][task], flush=True)
 
@@ -194,6 +207,7 @@ def main():
     parser.add_argument("--placement", choices=("single", "balanced"), default="single")
     parser.add_argument("--tasks", nargs="+", choices=TASKS, default=TASKS)
     parser.add_argument("--chunk-size", type=positive_int, default=32)
+    parser.add_argument("--batch-size", type=int, choices=(1, 2, 4, 8), default=CONFIG["evaluation"]["batch_size"])
     parser.add_argument("--smoke", type=int, choices=range(20, 51), metavar="20..50")
     parser.add_argument("--budget-seconds", type=positive_int)
     args = parser.parse_args()

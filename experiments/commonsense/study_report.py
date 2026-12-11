@@ -1,0 +1,220 @@
+"""Aggregate full study runs and published Table 1 baselines into CSV and HTML."""
+
+import argparse
+import csv
+from decimal import Decimal, ROUND_HALF_UP
+import json
+from pathlib import Path
+from statistics import mean
+
+from .cases import INPUTS
+from .data import answer_from_response
+from .matrix import REFERENCE
+from .report_html import STYLE, figure, table
+from .study import CONFIG, DEFAULT_STUDY, EXPERIMENTS, MODELS, TASKS
+
+
+DISPLAY_TASKS = {"boolq": "BoolQ", "piqa": "PIQA", "arc_c": "ARC-c", "hellaswag": "HellaSwag"}
+MODEL_LABELS = {"llama2-7b": "LLaMA2-7B", "llama3-8b": "LLaMA3-8B"}
+TASK_COLUMNS = ("boolq", "piqa", "hellaswag", "arc_c")
+
+
+def rounded(value):
+    return str(Decimal(str(value)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+
+
+def number(value):
+    return "—" if value is None else rounded(value).replace(".", ",")
+
+
+def verify_predictions(path, task, expected):
+    seen = set()
+    correct = invalid = 0
+    with path.open(encoding="utf-8") as file:
+        for index, line in enumerate(file):
+            row = json.loads(line)
+            key = row["id"]
+            answer = answer_from_response(task, row["response"])
+            if key != f"{task}:{index}" or key in seen or answer != row["prediction"] or row["correct"] != (answer == row["gold"]):
+                raise ValueError(f"Invalid published prediction: {path}, row {index + 1}")
+            seen.add(key)
+            correct += row["correct"]
+            invalid += answer is None
+    if len(seen) != expected:
+        raise ValueError(f"Incomplete prediction file: {path}")
+    return correct, invalid
+
+
+def read_measurement(root, experiment, model):
+    folder = root / experiment / model / "test"
+    path = folder / "metrics.json"
+    if not path.exists():
+        return None
+    result = json.loads(path.read_bytes())
+    if (result["status"], result["scope"]) != ("complete", "full"):
+        return None
+    protocol = result["protocol"]
+    if ((result["experiment"], result["model"], result["dataset_revision"]) !=
+            (experiment, model, INPUTS["dataset"]["revision"]) or set(result["tasks"]) != set(TASKS)
+            or protocol.get("limit_per_task") is not None or protocol.get("decode") != "generation"
+            or protocol.get("batch_size") not in (1, 2, 4, 8)
+            or any(protocol.get(key) != value for key, value in CONFIG["evaluation"].items() if key != "batch_size")):
+        raise ValueError(f"Unexpected evaluation identity: {folder}")
+    for task in TASKS:
+        metrics = result["tasks"][task]
+        expected = INPUTS["dataset"]["tests"][task]["rows"]
+        actual = verify_predictions(folder / "predictions" / f"{task}.jsonl", task, expected)
+        if metrics["count"] != expected or actual != (metrics["correct"], metrics["invalid"]):
+            raise ValueError(f"Evaluation metrics differ from predictions: {folder} / {task}")
+        metrics["accuracy_pct"] = 100 * actual[0] / expected
+    return result
+
+
+def paper_reference(model, method, rank):
+    row = next(item for item in REFERENCE["tables"]["1"]
+               if item["model"] == model and item["rank"] == rank and item["method"].rstrip("†") == method)
+    scores = {task: row[task] for task in TASKS}
+    return {"model": model, "method": method, "rank": rank, "source": "Paper", "params_pct": row["params_pct"],
+            **scores, "avg4": mean(scores.values()), "status": "published"}
+
+
+def collect(root):
+    summary, tasks = [], []
+    for model in MODELS:
+        rank = CONFIG["official_adapters"][model]["rank"]
+        published_lora = paper_reference(model, "LoRA", 32)
+        published_dora = paper_reference(model, "DoRA", rank)
+        summary.extend((published_lora, published_dora))
+        for experiment, source, name in zip(EXPERIMENTS, ("Reproduced", "Self-trained"), ("DoRA", "QDoRA"), strict=True):
+            row = {"model": model, "method": name, "source": source, "rank": rank, "status": "pending"}
+            measurement = read_measurement(root, experiment, model)
+            if measurement:
+                trained = measurement["adapter"].get("training", {})
+                ref = paper_reference(model, "DoRA", measurement["rank"]) if experiment == "reproduction" else published_lora
+                if experiment == "reproduction" and ref["rank"] != rank:
+                    summary.append(ref)
+                scores = {task: value["accuracy_pct"] for task, value in measurement["tasks"].items()}
+                avg4 = mean(scores.values())
+                row.update(rank=measurement["rank"], status="complete", **scores, avg4=avg4,
+                           delta_avg4_pp=avg4 - ref["avg4"], comparator=f"{ref['method']} r{ref['rank']} (Paper)",
+                           precision=measurement["precision"], placement=measurement["placement"],
+                           eval_batch_size=measurement["protocol"]["batch_size"],
+                           params_pct=100 * measurement["adapter_params"] / measurement["total_params"],
+                           trainable_params=measurement["adapter_params"], adapter_bytes=measurement["adapter_bytes"],
+                           evaluation_seconds=measurement["evaluation_seconds"], training_seconds=trained.get("training_seconds"),
+                           last_loss=trained.get("last_loss"), tokens_per_second=trained.get("tokens_per_second"),
+                           eval_peak_vram=json.dumps(measurement.get("peak_vram", {}), sort_keys=True),
+                           train_peak_vram=json.dumps(trained.get("peak_vram", {}), sort_keys=True))
+                for task, value in measurement["tasks"].items():
+                    tasks.append({"model": model, "source": source, "task": task, "rank": measurement["rank"], **value,
+                                  "reference_accuracy_pct": ref[task], "delta_pp": value["accuracy_pct"] - ref[task]})
+            summary.append(row)
+    return summary, tasks
+
+
+def csv_export(path, records, columns):
+    with path.open("w", encoding="utf-8", newline="") as file:
+        writer = csv.DictWriter(file, fieldnames=columns)
+        writer.writeheader()
+        writer.writerows(records)
+
+
+def label(row):
+    return f"{row['method']} r{row['rank']} · {row['source']}"
+
+
+def draw_figures(output, rows):
+    import matplotlib
+    matplotlib.use("Agg")
+    from matplotlib import pyplot as plt
+
+    for name, fields, title, unit in (
+        ("accuracy.svg", (*TASK_COLUMNS, "avg4"), "Accuracy theo benchmark và trung bình", "%"),
+        ("parameters.svg", ("params_pct",), "Tỷ lệ tham số adapter", "%"),
+        ("time.svg", ("training_seconds", "evaluation_seconds"), "Thời gian đo", "giây"),
+    ):
+        measured = [row for row in rows if all(row.get(key) is not None for key in fields)]
+        if name == "time.svg":
+            measured = [row for row in rows if row.get("evaluation_seconds") is not None]
+        if not measured:
+            continue
+        fig, axes = plt.subplots(1, len(MODELS), figsize=(12, 3.8), squeeze=False)
+        for model, axis in zip(MODELS, axes[0], strict=True):
+            relevant = [row for row in measured if row["model"] == model]
+            for index, row in enumerate(relevant):
+                x = [position + index * 0.18 for position, key in enumerate(fields) if row.get(key) is not None]
+                axis.bar(x, [row[key] for key in fields if row.get(key) is not None], width=0.17, label=label(row))
+            axis.set_title(MODEL_LABELS[model])
+            axis.set_ylabel(unit)
+            axis.set_xticks(range(len(fields)), [DISPLAY_TASKS.get(key, {"avg4": "TB (4)", "params_pct": "Adapter",
+                             "training_seconds": "Train", "evaluation_seconds": "Chấm"}.get(key, key)) for key in fields])
+            if relevant:
+                axis.legend(fontsize=7, loc="best")
+        fig.suptitle(title)
+        fig.tight_layout()
+        fig.savefig(output / name)
+        plt.close(fig)
+
+
+def render_html(output, summary, details):
+    comparison = [[MODEL_LABELS[row["model"]], label(row), row.get("precision", "—"), row.get("eval_batch_size", "—"),
+                   number(row.get("params_pct")),
+                   *(number(row.get(key)) for key in TASK_COLUMNS), number(row.get("avg4")),
+                   number(row.get("delta_avg4_pp")), row.get("comparator", "—"), row["status"]] for row in summary]
+    benchmark = [[MODEL_LABELS[row["model"]], row["source"], DISPLAY_TASKS[row["task"]], row["count"], row["invalid"],
+                  number(row["accuracy_pct"]), number(row["reference_accuracy_pct"]), number(row["delta_pp"])] for row in details]
+    timing = [[MODEL_LABELS[row["model"]], label(row),
+               number(row["training_seconds"]) if row.get("training_seconds") is not None else "N/A",
+               number(row["evaluation_seconds"]) if row.get("evaluation_seconds") is not None else "N/A",
+               number(row.get("last_loss")), number(row.get("tokens_per_second")),
+               row.get("trainable_params", "—"), row.get("adapter_bytes", "—"), row.get("train_peak_vram", "—"),
+               row.get("eval_peak_vram", "—")] for row in summary if row["status"] in {"complete", "published"}]
+    finished = sum(row["status"] == "complete" for row in summary)
+    html = f"""<!doctype html>
+<html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DoRA và QDoRA trên bốn benchmark Commonsense</title><style>{STYLE}</style><body><main>
+<h1>DoRA và QDoRA trên bốn benchmark Commonsense</h1>
+<section><h2>1. Giới thiệu</h2><p>Đánh giá adapter DoRA công bố và adapter QDoRA huấn luyện độc lập
+trên LLaMA2-7B và LLaMA3-8B. <a href="https://arxiv.org/html/2402.09353v6#S5.T1">Bảng 1 DoRA v6</a></p></section>
+<section><h2>2. Phương pháp</h2><p>Giữ toàn bộ bốn split đã ghim. Accuracy tính lỗi parse trong mẫu số.
+Trung bình lấy đồng trọng số bốn bộ. Mỗi adapter QDoRA khởi tạo mới trên base NF4 và dùng cùng mẫu 5.000 dòng.</p></section>
+<section><h2>3. Kết quả</h2><p>Hoàn tất {finished}/4 lượt chấm đầy đủ. Dấu — thể hiện chưa có số đo hoặc không áp dụng.</p>
+{table(['Model', 'Cấu hình', 'Precision', 'Batch chấm', 'Params (%)', *(DISPLAY_TASKS[key] for key in TASK_COLUMNS), 'TB (4)', 'Δ TB', 'Mốc Δ', 'Trạng thái'], comparison)}
+{table(['Model', 'Nguồn', 'Benchmark', 'Số câu', 'Sai parse', 'Nhóm (%)', 'Bài báo (%)', 'Δ (điểm %)'], benchmark)}
+{table(['Model', 'Cấu hình', 'Train (s)', 'Chấm (s)', 'Loss cuối', 'Token/s', 'Số tham số adapter', 'Adapter (byte)', 'Peak train/GPU (byte)', 'Peak chấm/GPU (byte)'], timing)}
+{figure(output, 'accuracy.svg', 'Accuracy trên từng benchmark và trung bình bốn bộ')}
+{figure(output, 'parameters.svg', 'Tỷ lệ tham số adapter')}
+{figure(output, 'time.svg', 'Thời gian đã đo')}
+</section><section><h2>4. Thảo luận</h2><p>Chênh lệch Experiment 1 dùng DoRA paper cùng rank. Lượt reproduction
+ở NF4 là đánh giá với precision điều chỉnh. Batch chấm lớn hơn một là thay đổi so với mã tác giả. Chênh lệch
+Experiment 2 dùng LoRA paper làm mốc tham chiếu. QDoRA 5K dùng khác dữ liệu huấn luyện, số epoch và precision,
+nên phép đối chiếu này chưa xác định ảnh hưởng riêng của phương pháp trong cùng điều kiện.</p></section>
+</main></body></html>
+"""
+    (output / "report.html").write_text(html, encoding="utf-8")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--runs-dir", type=Path, default=DEFAULT_STUDY)
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    summary, details = collect(args.runs_dir)
+    args.output.mkdir(parents=True, exist_ok=False)
+    csv_rows = [dict(row, training_seconds=("N/A" if row["status"] == "published" else row.get("training_seconds")))
+                for row in summary]
+    for row in csv_rows:
+        if "avg4" in row:
+            row["avg4"] = rounded(row["avg4"])
+    csv_export(args.output / "comparison.csv", csv_rows, ("model", "method", "rank", "source", "status", "precision",
+               "placement", "eval_batch_size", "params_pct", *TASK_COLUMNS, "avg4", "delta_avg4_pp", "comparator", "trainable_params",
+               "adapter_bytes", "evaluation_seconds", "training_seconds", "last_loss", "tokens_per_second",
+               "eval_peak_vram", "train_peak_vram"))
+    csv_export(args.output / "benchmarks.csv", details, ("model", "source", "task", "rank", "count", "expected", "correct",
+               "invalid", "accuracy_pct", "reference_accuracy_pct", "delta_pp", "seconds", "eta_seconds"))
+    draw_figures(args.output, summary)
+    render_html(args.output, summary, details)
+
+
+if __name__ == "__main__":
+    main()

@@ -21,6 +21,7 @@ from .runtime import positive_int, write_json
 from .study import CONFIG, DEFAULT_DATA, DEFAULT_STUDY, MODELS, locked_run, model_spec
 from .study_data import read_sample
 from .study_model import initialize_qdora, load_base, logical_parameter_counts, memory_peaks, record_environment, reset_memory_tracking
+from .study_verified_base import base_distribution
 
 
 CHECKPOINT_FILES = ("adapter_config.json", "adapter_model.safetensors", "trainer_state.json", "optimizer.pt",
@@ -112,7 +113,8 @@ def execute(args, output):
     total_steps = ceil(len(rows) / config["effective_batch"]) * config["epochs"]
     env = record_environment(output)
     identity = {"experiment": "self_training", "scope": "smoke" if args.smoke_steps else "full",
-                "model": args.model, "base": model_spec(args.model), "initialization": "fresh_dora",
+                "model": args.model, "base": model_spec(args.model), "base_distribution": base_distribution(args.model),
+                "initialization": "fresh_dora",
                 "dataset_sha256": manifest["sha256"], "manifest_sha256": sha256(args.sample_dir / "sampling_manifest.json"),
                 "dataset_revision": manifest["dataset_revision"], "split_sha256": manifest["split_sha256"],
                 "training": config, "train_rows": len(rows), "expected_steps": total_steps,
