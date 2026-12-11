@@ -12,6 +12,7 @@ from .prepare_data import REPO_ROOT
 
 CONFIG = json.loads(Path(__file__).with_name("study_config.json").read_bytes())
 MODELS = tuple(CONFIG["official_adapters"])
+OFFICIAL_RANKS = (16, 32)
 TASKS = tuple(CONFIG["evaluation"]["tasks"])
 EXPERIMENTS = ("reproduction", "self_training")
 DEFAULT_DATA = REPO_ROOT / "runs/commonsense/data"

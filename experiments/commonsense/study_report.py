@@ -11,7 +11,7 @@ from .cases import INPUTS
 from .data import answer_from_response
 from .matrix import REFERENCE
 from .report_html import STYLE, figure, table
-from .study import CONFIG, DEFAULT_STUDY, EXPERIMENTS, MODELS, TASKS
+from .study import CONFIG, DEFAULT_STUDY, MODELS, OFFICIAL_RANKS, TASKS
 
 
 DISPLAY_TASKS = {"boolq": "BoolQ", "piqa": "PIQA", "arc_c": "ARC-c", "hellaswag": "HellaSwag"}
@@ -45,8 +45,9 @@ def verify_predictions(path, task, expected):
     return correct, invalid
 
 
-def read_measurement(root, experiment, model):
-    folder = root / experiment / model / "test"
+def read_measurement(root, experiment, model, rank):
+    experiment_folder = "reproduction_r32" if experiment == "reproduction" and rank == 32 else experiment
+    folder = root / experiment_folder / model / "test"
     path = folder / "metrics.json"
     if not path.exists():
         return None
@@ -76,6 +77,8 @@ def read_measurement(root, experiment, model):
         raise ValueError(f"Evaluation status differs from the verified splits: {folder}")
     if not verified:
         return None
+    if result["rank"] != rank:
+        raise ValueError(f"Reported adapter rank differs from the selected run: {folder}")
     result["tasks"] = verified
     return result
 
@@ -91,18 +94,17 @@ def paper_reference(model, method, rank):
 def collect(root):
     summary, tasks = [], []
     for model in MODELS:
-        rank = CONFIG["official_adapters"][model]["rank"]
         published_lora = paper_reference(model, "LoRA", 32)
-        published_dora = paper_reference(model, "DoRA", rank)
-        summary.extend((published_lora, published_dora))
-        for experiment, source, name in zip(EXPERIMENTS, ("Reproduced", "Self-trained"), ("DoRA", "QDoRA"), strict=True):
+        published_dora = {rank: paper_reference(model, "DoRA", rank) for rank in OFFICIAL_RANKS}
+        summary.extend((published_lora, *published_dora.values()))
+        runs = [("reproduction", "Reproduced", "DoRA", rank) for rank in OFFICIAL_RANKS]
+        runs.append(("self_training", "Self-trained", "QDoRA", CONFIG["training"]["rank"]))
+        for experiment, source, name, rank in runs:
             row = {"model": model, "method": name, "source": source, "rank": rank, "status": "pending"}
-            measurement = read_measurement(root, experiment, model)
+            measurement = read_measurement(root, experiment, model, rank)
             if measurement:
                 trained = measurement["adapter"].get("training", {})
-                ref = paper_reference(model, "DoRA", measurement["rank"]) if experiment == "reproduction" else published_lora
-                if experiment == "reproduction" and ref["rank"] != rank:
-                    summary.append(ref)
+                ref = published_dora[rank] if experiment == "reproduction" else published_lora
                 scores = {task: value["accuracy_pct"] for task, value in measurement["tasks"].items()}
                 row.update(rank=measurement["rank"], status=measurement["status"], **scores,
                            comparator=f"{ref['method']} r{ref['rank']} (Paper)",
@@ -132,7 +134,8 @@ def csv_export(path, records, columns):
 
 
 def label(row):
-    return f"{row['method']} r{row['rank']} · {row['source']}"
+    method = "DoRA†" if (row["method"], row["rank"]) == ("DoRA", 16) else row["method"]
+    return f"{method} r{row['rank']} · {row['source']}"
 
 
 def draw_figures(output, rows):
@@ -173,7 +176,7 @@ def render_html(output, summary, details):
                    number(row.get("params_pct")),
                    *(number(row.get(key)) for key in TASK_COLUMNS), number(row.get("avg4")),
                    number(row.get("delta_avg4_pp")), row.get("comparator", "—"), row["status"]] for row in summary]
-    benchmark = [[MODEL_LABELS[row["model"]], row["source"], DISPLAY_TASKS[row["task"]], row["count"], row["invalid"],
+    benchmark = [[MODEL_LABELS[row["model"]], row["source"], row["rank"], DISPLAY_TASKS[row["task"]], row["count"], row["invalid"],
                   number(row["accuracy_pct"]), number(row["reference_accuracy_pct"]), number(row["delta_pp"])] for row in details]
     timing = [[MODEL_LABELS[row["model"]], label(row),
                number(row["training_seconds"]) if row.get("training_seconds") is not None else "N/A",
@@ -182,9 +185,11 @@ def render_html(output, summary, details):
                row.get("trainable_params", "—"), row.get("adapter_bytes", "—"), row.get("train_peak_vram", "—"),
                row.get("eval_peak_vram", "—")] for row in summary if row["status"] != "pending"]
     finished = sum(row["status"] == "complete" for row in summary)
+    total_runs = sum(row["status"] != "published" for row in summary)
     findings = []
     for row in summary:
-        measured = [item for item in details if (item["model"], item["source"]) == (row["model"], row["source"])]
+        identity = (row["model"], row["source"], row["rank"])
+        measured = [item for item in details if (item["model"], item["source"], item["rank"]) == identity]
         if measured:
             lowest = min(measured, key=lambda item: item["delta_pp"])
             highest = max(measured, key=lambda item: item["delta_pp"])
@@ -199,17 +204,18 @@ def render_html(output, summary, details):
 trên LLaMA2-7B và LLaMA3-8B. <a href="https://arxiv.org/html/2402.09353v6#S5.T1">Bảng 1 DoRA v6</a></p></section>
 <section><h2>2. Phương pháp</h2><p>Giữ toàn bộ bốn split đã ghim. Accuracy tính lỗi parse trong mẫu số.
 Trung bình lấy đồng trọng số bốn bộ. Mỗi adapter QDoRA khởi tạo mới trên base NF4 và dùng cùng mẫu 5.000 dòng.</p></section>
-<section><h2>3. Kết quả</h2><p>Hoàn tất {finished}/4 lượt chấm đủ bốn bộ, tương ứng {len(details)}/16 bộ đánh giá.
+<section><h2>3. Kết quả</h2><p>Hoàn tất {finished}/{total_runs} lượt chấm đủ bốn bộ, tương ứng {len(details)}/{total_runs * len(TASKS)} bộ đánh giá.
 Mỗi điểm thực nghiệm dùng toàn bộ split kiểm thử. Dấu — thể hiện chưa có số đo hoặc không áp dụng.</p>
 {table(['Model', 'Cấu hình', 'Precision', 'Batch chấm', 'Params (%)', *(DISPLAY_TASKS[key] for key in TASK_COLUMNS), 'TB (4)', 'Δ TB', 'Mốc Δ', 'Trạng thái'], comparison)}
-{table(['Model', 'Nguồn', 'Benchmark', 'Số câu', 'Sai parse', 'Nhóm (%)', 'Bài báo (%)', 'Δ (điểm %)'], benchmark)}
+{table(['Model', 'Nguồn', 'Rank', 'Benchmark', 'Số câu', 'Sai parse', 'Nhóm (%)', 'Bài báo (%)', 'Δ (điểm %)'], benchmark)}
 {table(['Model', 'Cấu hình', 'Train (s)', 'Chấm (s)', 'Loss cuối', 'Token/s', 'Số tham số adapter', 'Adapter (byte)', 'Peak train/GPU (byte)', 'Peak chấm/GPU (byte)'], timing)}
 {figure(output, 'accuracy.svg', 'Accuracy trên từng benchmark và trung bình bốn bộ')}
 {figure(output, 'parameters.svg', 'Tỷ lệ tham số adapter')}
 {figure(output, 'time.svg', 'Thời gian đã đo')}
 </section><section><h2>4. Thảo luận</h2>
 {table(['Model', 'Cấu hình', 'Bộ đã chấm đủ', 'Bộ có Δ thấp nhất', 'Δ (điểm %)', 'Bộ có Δ cao nhất', 'Δ (điểm %)'], findings) if findings else ''}
-<p>Chênh lệch Experiment 1 dùng DoRA paper cùng rank. Lượt reproduction ở NF4 là đánh giá với precision điều chỉnh.
+<p>DoRA† dùng rank 16 và α = 32. DoRA dùng rank 32 và α = 64. Chênh lệch Experiment 1 dùng điểm bài báo của cùng rank.
+Lượt reproduction ở NF4 là đánh giá với precision điều chỉnh.
 Batch chấm lớn hơn một là thay đổi so với mã tác giả. Chênh lệch
 Experiment 2 dùng LoRA paper làm mốc tham chiếu. QDoRA 5K dùng khác dữ liệu huấn luyện, số epoch và precision,
 nên phép đối chiếu này chưa xác định ảnh hưởng riêng của phương pháp trong cùng điều kiện.</p></section>
