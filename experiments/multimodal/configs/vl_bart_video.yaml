@@ -1,0 +1,52 @@
+# VL-BART Video-Text Multitask Config (DoRA v6 Table 3 & Table 9)
+experiment_name: vl_bart_video
+paper_ref: "DoRA v6 §5.2, Table 3, Table 9"
+
+backbone: facebook/bart-base
+vision_feature: ViT
+n_boxes: 64
+image_size: [224, 224]
+downsample: true
+tasks: [tvqa, how2qa, tvc, yc2c]
+use_tasks_prompts: true
+
+paper_config:
+  method: dora
+  rank: 128
+  alpha: 128
+  dropout: 0.0
+  detach_norm: true
+  target_modules: [q_proj, k_proj]
+  unfreeze_bias: true
+  unfreeze_layer_norms: false
+  optimizer: adamw
+  # Table 9 lists LR 3e-4 (official dora.sh uses 2.4e-4 with bs=40; log whichever is executed)
+  learning_rate: 3.0e-4
+  official_script_lr: 2.4e-4
+  lr_scheduler: linear
+  warmup_ratio: 0.1
+  clip_grad_norm: 5.0
+  effective_batch_size: 40
+  epochs: 7
+  num_beams: 5
+  seed: 42
+
+colab_profiles:
+  t4_15gb:
+    micro_batch_size: 10
+    gradient_accumulation_steps: 4
+    fp16: true
+    num_workers: 2
+    notes: "Adjusted micro-batch 40 -> 10 x 4 accum for Colab T4 15GB"
+  l4_24gb:
+    micro_batch_size: 20
+    gradient_accumulation_steps: 2
+    fp16: true
+    num_workers: 4
+    notes: "Adjusted micro-batch 40 -> 20 x 2 accum for Colab L4 24GB"
+  a100_40gb:
+    micro_batch_size: 40
+    gradient_accumulation_steps: 1
+    fp16: false
+    num_workers: 4
+    notes: "Matches paper batch_size=40 natively on Colab A100 40GB"

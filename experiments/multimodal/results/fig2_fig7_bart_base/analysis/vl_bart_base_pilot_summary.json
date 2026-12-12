@@ -1,0 +1,63 @@
+{
+  "correlations": {
+    "DoRA_Q": {
+      "n_points": 72,
+      "pearson_r": 0.7342,
+      "slope": 2.4183,
+      "intercept": 0.003934,
+      "mean_delta_d": 0.000478,
+      "mean_delta_m": 0.005091
+    },
+    "DoRA_V": {
+      "n_points": 72,
+      "pearson_r": 0.2555,
+      "slope": 0.2485,
+      "intercept": 0.005021,
+      "mean_delta_d": 0.00132,
+      "mean_delta_m": 0.005349
+    },
+    "FT_Q": {
+      "n_points": 72,
+      "pearson_r": 0.5504,
+      "slope": 1.783,
+      "intercept": 0.001753,
+      "mean_delta_d": 0.000559,
+      "mean_delta_m": 0.00275
+    },
+    "FT_V": {
+      "n_points": 72,
+      "pearson_r": 0.8802,
+      "slope": 0.5474,
+      "intercept": 0.001657,
+      "mean_delta_d": 0.001783,
+      "mean_delta_m": 0.002633
+    },
+    "LoRA_Q": {
+      "n_points": 72,
+      "pearson_r": 0.9281,
+      "slope": 2.809,
+      "intercept": 0.000921,
+      "mean_delta_d": 0.000477,
+      "mean_delta_m": 0.002263
+    },
+    "LoRA_V": {
+      "n_points": 72,
+      "pearson_r": 0.9713,
+      "slope": 1.0978,
+      "intercept": 0.000676,
+      "mean_delta_d": 0.001324,
+      "mean_delta_m": 0.002129
+    }
+  },
+  "n_total_points": 432,
+  "methods": [
+    "DoRA",
+    "FT",
+    "LoRA"
+  ],
+  "module_types": [
+    "Q",
+    "V"
+  ],
+  "note": "Weight decomposition analysis (§3, Eq. 2-4) probes Q and V self-attention projections across 3 intermediate checkpoints and the final checkpoint. Note that Table 9 VL-BART training uses Q/K projections while §3 follows VL-Adapter (Sung et al.) on Q/V."
+}
