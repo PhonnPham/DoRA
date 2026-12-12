@@ -87,6 +87,8 @@ class ExtensionDemoStoreTest(unittest.TestCase):
             self.assertEqual(store.filter_orca_ids("Chỉ QLoRA đúng"), ["2"])
             self.assertIn("530", store.get_orca_problem_view("1"))
             self.assertNotIn("gradient(", demo_app.MINIMAL_CSS.lower())
+            self.assertNotIn(".gradio-container *", demo_app.MINIMAL_CSS)
+            self.assertIn("input[type=\"checkbox\"]:checked", demo_app.MINIMAL_CSS)
 
             self.assertEqual(store.dvora_sizes, [10000])
             self.assertEqual(store.list_mtbench_question_ids(10000), ["24"])

@@ -37,25 +37,50 @@ _INFERENCE_LOCK = threading.Lock()
 # Strict 2-color minimalist palette (#ffffff background, #111111 ink/accent), zero gradients.
 MINIMAL_CSS = """
 :root, body, .gradio-container {
+    --color-accent: #111111;
+    --checkbox-background-color-selected: #111111;
+    --checkbox-border-color-selected: #111111;
+    --checkbox-background-color-focus: #111111;
+    --checkbox-border-color-focus: #111111;
+    --button-primary-background-fill: #111111;
+    --button-primary-text-color: #ffffff;
+    --slider-color: #111111;
     background: #ffffff !important;
     background-image: none !important;
     color: #111111 !important;
     font-family: system-ui, -apple-system, sans-serif !important;
 }
-.gradio-container * {
+.gradio-container .block,
+.gradio-container .panel,
+.gradio-container .form,
+.gradio-container button {
     background-image: none !important;
     box-shadow: none !important;
 }
 .gradio-container .block,
 .gradio-container .panel,
 .gradio-container .form,
-.gradio-container input,
+.gradio-container input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
 .gradio-container textarea,
 .gradio-container select {
     background: #ffffff !important;
     color: #111111 !important;
     border-color: #111111 !important;
     border-radius: 4px !important;
+}
+.gradio-container input[type="checkbox"],
+.gradio-container input[type="radio"] {
+    accent-color: #111111 !important;
+    border-color: #111111 !important;
+    cursor: pointer !important;
+}
+.gradio-container input[type="checkbox"]:checked,
+.gradio-container input[type="radio"]:checked {
+    background-color: #111111 !important;
+    border-color: #111111 !important;
+}
+.gradio-container input[type="range"] {
+    accent-color: #111111 !important;
 }
 .gradio-container button {
     background: #ffffff !important;
