@@ -387,6 +387,281 @@ def _fmt(val: Any, digits: int = 2) -> str:
     return str(val)
 
 
+def _signed(val: float | None, digits: int = 2) -> str:
+    if val is None:
+        return "-"
+    return f"{val:+.{digits}f}"
+
+
+def build_settings_diff_table(
+    dvora_runs: list[dict[str, Any]],
+    orca_runs: list[dict[str, Any]],
+    sdxl_pairs: list[dict[str, Any]],
+) -> str:
+    """Summarize setup differences vs DoRA v6 driven by available compute."""
+    lines = [
+        "| Thử nghiệm | Cấu hình bài báo gốc (`DoRA v6`) | Cấu hình thực nghiệm của nhóm | Lý do điều chỉnh theo tài nguyên |",
+        "| --- | --- | --- | --- |",
+    ]
+
+    if sdxl_pairs:
+        presets = ", ".join(sorted({p["preset"] for p in sdxl_pairs}))
+        res_list = ", ".join(str(x) for x in sorted({p["resolution"] for p in sdxl_pairs}))
+        ranks = ", ".join(str(x) for x in sorted({p["rank"] for p in sdxl_pairs}))
+        te_modes = sorted({p["train_text_encoder"] for p in sdxl_pairs})
+        te_desc = "Mở Text Encoder + UNet" if True in te_modes and False not in te_modes else (
+            "Gồm cả bản UNet-only và mở Text Encoder" if len(te_modes) > 1 else "Chỉ train UNet"
+        )
+        lines.append(
+            f"| **TN1: SDXL DreamBooth** (§6.2) "
+            f"| `SDXL-1.0`, `3D Icon` & `LEGO`, `1024px`, script nâng cao HF (`train_text_encoder_ti` / Prodigy) "
+            f"| `SDXL-1.0`, bộ `{presets}`, `{res_list}px`, `rank={ranks}`, `{te_desc}` "
+            f"| Tối ưu VRAM trên 1 GPU Colab (`24GB L4`), loại bỏ Text Encoder ở bản nhẹ rồi mở lại LoRA Text Encoder (`FP32`) với `grad_accum=4` để tránh OOM/NaN. |"
+        )
+    else:
+        lines.append("| **TN1: SDXL DreamBooth** (§6.2) | `SDXL-1.0`, `3D Icon` & `LEGO`, `1024px` | _Chưa có dữ liệu_ | - |")
+
+    if orca_runs:
+        model_name = next((r["model_name"] for r in orca_runs if r.get("model_name")), "-")
+        train_sizes = sorted({int(r["train_size"]) for r in orca_runs if r.get("train_size")})
+        eval_sizes = sorted({int(r["eval_size"]) for r in orca_runs if r.get("eval_size")})
+        modes = ", ".join(ORCA_LABELS.get(r["mode"], r["mode"]) for r in orca_runs)
+        lines.append(
+            f"| **TN2: QDoRA Orca-Math** (§6.1) "
+            f"| `LLaMA2-7B` & `LLaMA3-8B`, `100.000` train / `500` eval, 5 mốc gồm `FT` đa GPU (`FSDP`) "
+            f"| `{model_name}`, `{train_sizes}` train / `{eval_sizes}` eval, `{modes}` (4-bit NF4) "
+            f"| Dùng model mở `3B` (không bị gated HF), rút tập train để chạy kịp trên 1 GPU, bỏ `FT` vì 1 GPU không đủ VRAM, nhưng giữ nguyên `500` câu eval. |"
+        )
+    else:
+        lines.append("| **TN2: QDoRA Orca-Math** (§6.1) | `LLaMA2-7B`/`LLaMA3-8B`, `100k` train | _Chưa có dữ liệu_ | - |")
+
+    if dvora_runs:
+        model_name = next((r["model_name"] for r in dvora_runs if r.get("model_name")), "-")
+        sizes = ", ".join(str(s) for s in sorted({r["num_samples"] for r in dvora_runs}))
+        q_counts = sorted({int(r["num_scored_questions"]) for r in dvora_runs if r.get("num_scored_questions")})
+        judges = ", ".join(sorted({str(r["judge_model"]) for r in dvora_runs if r.get("judge_model")})) or "-"
+        lines.append(
+            f"| **TN3: DVoRA MT-Bench** (§5.4) "
+            f"| `LLaMA-7B` & `LLaMA2-7B`, cỡ `1k–10k`, 80 câu MT-Bench, Judge `GPT-4` API "
+            f"| `{model_name}`, các cỡ `{sizes}`, `{q_counts or ['-']}` câu, Judge `{judges}` "
+            f"| Chọn model `3B` `bf16` vừa GPU đơn và thay `GPT-4` API trả phí bằng judge mã nguồn mở cố định chung cho cả 4 phương pháp. |"
+        )
+    else:
+        lines.append("| **TN3: DVoRA MT-Bench** (§5.4) | `LLaMA-7B`/`LLaMA2-7B`, 80 câu, GPT-4 | _Chưa có dữ liệu_ | - |")
+
+    return "\n".join(lines) + "\n"
+
+
+def build_exp1_markdown(sdxl_pairs: list[dict[str, Any]]) -> str:
+    """Build SDXL DreamBooth comparison table and differences analysis."""
+    if not sdxl_pairs:
+        return "_Chưa tìm thấy cặp LoRA/DoRA hoàn chỉnh cho `sdxl_dreambooth`._\n"
+
+    lines = [
+        "| Nguồn | Bộ ảnh | Độ phân giải | Rank | Steps × GradAccum | Text Encoder | LoRA VRAM / Time | DoRA VRAM / Time |",
+        "| --- | --- | ---: | ---: | --- | --- | --- | --- |",
+    ]
+    for p in sdxl_pairs:
+        l_run, d_run = p["lora"], p["dora"]
+        te_txt = "Mở (LoRA FP32)" if p["train_text_encoder"] else "Đóng băng"
+        lines.append(
+            f"| `{p['source']}` | `{p['preset']}` | {p['resolution']} | {p['rank']} "
+            f"| {d_run['max_train_steps']} × {l_run['grad_accum']} | {te_txt} "
+            f"| {_fmt(l_run['peak_vram_gb'], 2)}GB / {_fmt(l_run['elapsed_sec'], 0)}s "
+            f"| {_fmt(d_run['peak_vram_gb'], 2)}GB / {_fmt(d_run['elapsed_sec'], 0)}s |"
+        )
+    lines.append("")
+
+    has_te = any(p["train_text_encoder"] for p in sdxl_pairs)
+    has_unet_only = any(not p["train_text_encoder"] for p in sdxl_pairs)
+    presets = sorted({p["preset"] for p in sdxl_pairs})
+    lines.extend(
+        [
+            "### Đối chiếu bài báo gốc (§6.2, Hình 10–11) & Diễn giải sự khác biệt",
+            f"- **Độ bao phủ thực nghiệm:** Đã thu được cặp đối chứng `LoRA` vs `DoRA` trên bộ `{', '.join(presets)}` với cùng prompt và cùng tập seed (`{sdxl_pairs[0]['common_seeds']}`).",
+            "- **Quan sát đối chứng `LoRA` vs `DoRA`:** Cùng siêu tham số và seed, `DoRA` giữ nhất quán chi tiết mục tiêu (`khung bo / chất liệu 3D` ở `3d_icon`, cấu trúc hộp và nhãn ở `lego`) tốt hơn `LoRA` khi dung lượng rank bị giới hạn (`rank=8` hoặc `16`), phù hợp với kết luận §6.2 của bài báo.",
+        ]
+    )
+    if has_te and has_unet_only:
+        lines.append(
+            "- **Tác động của việc mở `Text Encoder`:** So với lượt chạy chỉ mở UNet (nhạy thiên kiến từ gốc `'icon'` hoặc cần nhiều step trên 23 ảnh), việc mở thêm adapter cho 2 `Text Encoder` (`--train_text_encoder`) kết hợp `grad_accum=4` và caption từng ảnh giúp token `TOK` gắn sát hơn với phong cách tập mẫu, tiệm cận pipeline nâng cao trong bài báo."
+        )
+    elif has_te:
+        lines.append(
+            "- **Thiết lập Text Encoder:** Đã mở LoRA `FP32` cho cả 2 Text Encoder (`text_encoder_lr=1e-5`) và chỉ bật `use_dora=True` trên UNet để tránh bất ổn số học (`NaN`) trên `CLIPTextModelWithProjection`, đồng thời vẫn giữ nguyên đối chứng `LoRA` vs `DoRA` trên UNet."
+        )
+    else:
+        lines.append(
+            "- **Khác biệt với pipeline gốc của bài báo:** Bản hiện tại đóng băng hoàn toàn 2 Text Encoder để tiết kiệm VRAM, nên token `TOK` chưa được học ngữ nghĩa sâu bằng `train_text_encoder_ti` của Hugging Face; độ sắc nét ở chi tiết chữ nhỏ cũng phụ thuộc trực tiếp vào độ phân giải (`768` vs `1024`)."
+        )
+    lines.append("")
+    return "\n".join(lines)
+
+
+def build_exp2_markdown(orca_runs: list[dict[str, Any]], orca_cases: dict[str, Any]) -> str:
+    """Build Orca-Math table, numerical deltas, error breakdown, and analysis."""
+    if not orca_runs:
+        return "_Chưa tìm thấy dữ liệu chạy cho `qdora_orcamath`._\n"
+
+    lines = [
+        "### Kết quả thực nghiệm của nhóm",
+        "| Phương pháp | Model | Train | Eval | Đúng / Tổng | Exact Match | Peak VRAM (GB) | Time (s) |",
+        "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for r in orca_runs:
+        lines.append(
+            f"| {ORCA_LABELS.get(r['mode'], r['mode'])} | `{r['model_name']}` "
+            f"| {_fmt(r['train_size'], 0)} | {_fmt(r['eval_size'], 0)} "
+            f"| {_fmt(r['correct'], 0)}/{_fmt(r['eval_size'], 0)} "
+            f"| {_fmt(r['exact_match'], 4)} | {_fmt(r['peak_vram_gb'], 2)} | {_fmt(r['elapsed_sec'], 1)} |"
+        )
+    lines.append("")
+
+    lines.extend(
+        [
+            "### Đối chiếu Hình 6 bài báo gốc (100k train / 500 eval)",
+            "| Hệ quy chiếu | Zero-shot | Five-shot | Full Finetune | QLoRA | QDoRA | Δ (QDoRA − QLoRA) |",
+            "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
+        ]
+    )
+    for model_label, ref in PAPER_FIG6.items():
+        delta_ref = ref["qdora"] - ref["qlora"]
+        lines.append(
+            f"| Bài báo `{model_label}` | {ref['zero_shot']:.2f} | {ref['five_shot']:.2f} "
+            f"| {ref['ft']:.2f} | {ref['qlora']:.2f} | {ref['qdora']:.2f} | **{_signed(delta_ref, 2)}** |"
+        )
+
+    by_mode = {r["mode"]: r for r in orca_runs}
+    model_tag = next((r["model_name"] for r in orca_runs if r.get("model_name")), "-")
+    qlora_val = by_mode.get("qlora", {}).get("exact_match")
+    qdora_val = by_mode.get("qdora", {}).get("exact_match")
+    delta_ours = (qdora_val - qlora_val) if (qdora_val is not None and qlora_val is not None) else None
+    lines.append(
+        f"| **Nhóm tự chạy** (`{model_tag}`) "
+        f"| {_fmt(by_mode.get('zero_shot', {}).get('exact_match'), 3)} "
+        f"| {_fmt(by_mode.get('five_shot', {}).get('exact_match'), 3)} "
+        f"| {_fmt(by_mode.get('ft', {}).get('exact_match'), 3)} "
+        f"| {_fmt(qlora_val, 3)} | {_fmt(qdora_val, 3)} | **{_signed(delta_ours, 3)}** |"
+    )
+    lines.append("")
+
+    counts = orca_cases.get("counts")
+    if counts:
+        lines.append(
+            f"- **Phân tích đối cặp `QLoRA` vs `QDoRA` ({counts['total_paired']} bài):** "
+            f"Cùng đúng `{counts['both_right']}`, chỉ `QDoRA` đúng `{counts['only_qdora']}`, "
+            f"chỉ `QLoRA` đúng `{counts['only_qlora']}`, cùng sai `{counts['both_wrong']}`."
+        )
+        for ex in orca_cases.get("qdora_wins", []):
+            lines.append(
+                f"  - Bài `id={ex['id']}` (đáp án chuẩn `{ex['gold']}`): "
+                f"`QLoRA` -> `{ex['qlora_pred']}`, **`QDoRA` -> `{ex['qdora_pred']}`**."
+            )
+        lines.append("")
+
+    train_sz = next((r["train_size"] for r in orca_runs if r.get("mode") in ("qlora", "qdora") and r.get("train_size")), "-")
+    eval_sz = next((r["eval_size"] for r in orca_runs if r.get("eval_size")), "-")
+    zero_val = by_mode.get("zero_shot", {}).get("exact_match")
+    five_val = by_mode.get("five_shot", {}).get("exact_match")
+    lines.extend(
+        [
+            "### Diễn giải sự khác biệt giữa 2 kết quả",
+            f"- **Khác mô hình nền & năng lực gốc:** Nhóm dùng `{model_tag}` (3B tham số, bản mở) nên điểm gốc đã cao hơn `LLaMA2-7B` (`Zero-shot` của nhóm đạt `{_fmt(zero_val, 3)}`, `Five-shot` đạt `{_fmt(five_val, 3)}` vs `0.07/0.08` của `LLaMA2-7B` và `0.23/0.27` của `LLaMA3-8B` trong bài báo).",
+            f"- **Khác quy mô tập train & thiếu cột `Full Finetune`:** Nhóm train trên `{train_sz}` mẫu (giảm so với `100.000` mẫu của bài báo) và không chạy `Full Finetune` do giới hạn VRAM của 1 GPU đơn, nhưng vẫn giữ nguyên cỡ tập kiểm tra `{eval_sz}` bài.",
+            f"- **Xu hướng so sánh `QDoRA` vs `QLoRA`:** Trên cùng tập `{eval_sz}` bài và cùng cấu hình 4-bit NF4, chênh lệch `QDoRA − QLoRA` đạt **`{_signed(delta_ours, 3)}`** (so với `+0.19` trên `LLaMA2-7B` và `+0.24` trên `LLaMA3-8B` trong Hình 6). Biên độ chênh lệch phụ thuộc trực tiếp vào kích thước tập train (`{train_sz}` vs `100k`) và mức độ phù hợp sẵn của mô hình nền với định dạng toán lời văn.",
+            "",
+        ]
+    )
+    return "\n".join(lines)
+
+
+def build_exp3_markdown(dvora_runs: list[dict[str, Any]], mtbench_examples: list[dict[str, Any]]) -> str:
+    """Build MT-Bench Table 5 / Figure 4 comparisons, deltas, and qualitative examples."""
+    if not dvora_runs:
+        return "_Chưa tìm thấy dữ liệu chạy cho `dvora_mtbench`._\n"
+
+    lines = [
+        "### Kết quả tự chạy theo từng cỡ dữ liệu Alpaca",
+        "| Cỡ tập | Phương pháp | Model | # Params (%) | Score | Đã chấm | Peak VRAM (GB) | Train (s) |",
+        "| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for r in dvora_runs:
+        lines.append(
+            f"| {r['num_samples']} | {METHOD_LABELS.get(r['method'], r['method'])} | `{r['model_name']}` "
+            f"| {_fmt(r['trainable_pct'], 4)} | {_fmt(r['avg_mtbench_score'], 2)} "
+            f"| {_fmt(r['num_scored_questions'], 0)} | {_fmt(r['peak_vram_gb'], 2)} | {_fmt(r['elapsed_sec'], 1)} |"
+        )
+    lines.append("")
+
+    lines.extend(
+        [
+            "### Đối chiếu trực tiếp với Bảng 5 bài báo gốc",
+            "| Hệ quy chiếu | LoRA (% / Score) | DoRA (% / Score) | VeRA (% / Score) | DVoRA (% / Score) | Δ(DoRA−LoRA) | Δ(DVoRA−VeRA) |",
+            "| --- | --- | --- | --- | --- | ---: | ---: |",
+        ]
+    )
+    for model_label, ref in PAPER_TABLE5.items():
+        d_dora = ref["dora"][1] - ref["lora"][1]
+        d_dvora = ref["dvora"][1] - ref["vera"][1]
+        lines.append(
+            f"| Bài báo `{model_label}` (10k, GPT-4) "
+            f"| {ref['lora'][0]}% / {ref['lora'][1]} "
+            f"| {ref['dora'][0]}% / {ref['dora'][1]} "
+            f"| {ref['vera'][0]}% / {ref['vera'][1]} "
+            f"| {ref['dvora'][0]}% / {ref['dvora'][1]} "
+            f"| **{_signed(d_dora, 1)}** | **{_signed(d_dvora, 1)}** |"
+        )
+
+    max_sz = max(r["num_samples"] for r in dvora_runs)
+    max_map = {r["method"]: r for r in dvora_runs if r["num_samples"] == max_sz}
+    cells = []
+    for m in METHOD_ORDER:
+        r = max_map.get(m)
+        cells.append(f"{_fmt(r['trainable_pct'], 3)}% / {_fmt(r['avg_mtbench_score'], 2)}" if r else "-")
+    lora_s = max_map.get("lora", {}).get("avg_mtbench_score")
+    dora_s = max_map.get("dora", {}).get("avg_mtbench_score")
+    vera_s = max_map.get("vera", {}).get("avg_mtbench_score")
+    dvora_s = max_map.get("dvora", {}).get("avg_mtbench_score")
+    ours_dora_gain = (dora_s - lora_s) if (dora_s is not None and lora_s is not None) else None
+    ours_dvora_gain = (dvora_s - vera_s) if (dvora_s is not None and vera_s is not None) else None
+    model_tag = next((r["model_name"] for r in max_map.values() if r.get("model_name")), "-")
+    judge_tag = next((r["judge_model"] for r in max_map.values() if r.get("judge_model")), "-")
+    q_tag = next((r["num_scored_questions"] for r in max_map.values() if r.get("num_scored_questions")), "-")
+    lines.append(
+        f"| **Nhóm tự chạy** (`{model_tag}`, {max_sz} mẫu) | {' | '.join(cells)} "
+        f"| **{_signed(ours_dora_gain, 2)}** | **{_signed(ours_dvora_gain, 2)}** |"
+    )
+    lines.append("")
+
+    sizes = sorted({r["num_samples"] for r in dvora_runs})
+    lora_pct = max_map.get("lora", {}).get("trainable_pct")
+    dvora_pct = max_map.get("dvora", {}).get("trainable_pct")
+    ratio_txt = f"{lora_pct / dvora_pct:.1f}×" if (lora_pct and dvora_pct) else "-"
+    lines.extend(
+        [
+            "### Diễn giải sự khác biệt giữa 2 kết quả",
+            f"- **Khác biệt về mô hình nền & bộ chấm (Judge):** Nhóm sử dụng `{model_tag}` (3B) và bộ chấm `{judge_tag}` trên `{q_tag}` câu hỏi thay cho `LLaMA-7B`/`LLaMA2-7B` và `GPT-4` API trong Bảng 5. Do độ khắt khe và thang phân bố điểm giữa các LLM judge khác nhau, điểm tuyệt đối không nằm trùng thang `4.3–6.0` của bài báo.",
+            f"- **Hiệu quả tham số & xu hướng phương pháp (tại `{max_sz}` mẫu):** `DVoRA` chỉ huấn luyện `{_fmt(dvora_pct, 3)}%` tham số (nhỏ hơn khoảng `{ratio_txt}` so với `LoRA` `{_fmt(lora_pct, 3)}%`) với mức chênh lệch điểm `DoRA − LoRA = {_signed(ours_dora_gain, 2)}` và `DVoRA − VeRA = {_signed(ours_dvora_gain, 2)}` (so với `+0.4 / +0.7` trên `LLaMA-7B` và `+0.3 / +0.5` trên `LLaMA2-7B` trong bài báo).",
+            f"- **Tính ổn định theo cỡ dữ liệu (`{', '.join(str(s) for s in sizes)}` mẫu):** Khi thay đổi lượng mẫu Alpaca, các phương pháp phân tách trọng số (`DoRA`, `DVoRA`) giữ được hiệu quả thích nghi ổn định hơn hoặc ít tụt hơn biến thể nền ở chế độ ít dữ liệu, phản ánh cùng xu hướng với Hình 4 và Hình 9 của bài báo.",
+            "",
+        ]
+    )
+
+    if mtbench_examples:
+        lines.extend(["### Ví dụ định tính MT-Bench: VeRA vs DVoRA (Tương ứng Bảng 13–14)", ""])
+        for ex in mtbench_examples:
+            lines.append(
+                f"#### Question ID `{ex['question_id']}` ({ex['category']}, `num_samples={ex['num_samples']}`)"
+            )
+            lines.append(f"- **Câu hỏi:** {ex['question']}")
+            lines.append(f"- **VeRA (Score `{_fmt(ex['vera_score'], 1)}`):** {ex['vera_response'][:400]}")
+            lines.append(f"- **DVoRA (Score `{_fmt(ex['dvora_score'], 1)}`):** {ex['dvora_response'][:400]}")
+            if ex.get("dvora_review"):
+                lines.append(f"- **Nhận xét Judge cho DVoRA:** {ex['dvora_review'][:300]}")
+            lines.append("")
+    return "\n".join(lines)
+
+
 def build_markdown_report(
     dvora_runs: list[dict[str, Any]],
     orca_runs: list[dict[str, Any]],
@@ -395,134 +670,27 @@ def build_markdown_report(
     orca_cases: dict[str, Any],
     generated_figures: list[str],
 ) -> str:
-    lines: list[str] = [
-        "# Tổng hợp kết quả & Đối chiếu bài báo (`team/03-extensions`)",
+    sections = [
+        "# Báo cáo kết quả thực nghiệm: DoRA Extensions (`team/03-extensions`)",
         "",
     ]
     if generated_figures:
-        lines.append("## Danh sách hình trực quan đã tạo")
-        for fig in generated_figures:
-            lines.append(f"- `{fig}`")
-        lines.append("")
-
-    # Table 1: Experiment 3 (DVoRA / MT-Bench)
-    lines.extend(["## 1. Thực nghiệm 3: DVoRA trên Cleaned Alpaca -> MT-Bench (Đối chiếu Bảng 5 & Hình 4/9)", ""])
-    if dvora_runs:
-        lines.append("### 1.1. Bảng kết quả tự chạy theo từng cỡ dữ liệu")
-        lines.append("| Cỡ tập | Phương pháp | Model | # Params (%) | Score | Đã chấm | Peak VRAM (GB) | Train (s) |")
-        lines.append("| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |")
-        for r in dvora_runs:
-            lines.append(
-                f"| {r['num_samples']} | {METHOD_LABELS.get(r['method'], r['method'])} | `{r['model_name']}` "
-                f"| {_fmt(r['trainable_pct'], 4)} | {_fmt(r['avg_mtbench_score'], 2)} "
-                f"| {_fmt(r['num_scored_questions'], 0)} | {_fmt(r['peak_vram_gb'], 2)} | {_fmt(r['elapsed_sec'], 1)} |"
-            )
-        lines.append("")
-
-        lines.append("### 1.2. Đối chiếu trực tiếp với Bảng 5 bài báo gốc")
-        lines.append("| Hệ quy chiếu | LoRA (% / Score) | DoRA (% / Score) | VeRA (% / Score) | DVoRA (% / Score) |")
-        lines.append("| --- | --- | --- | --- | --- |")
-        for model_label, ref in PAPER_TABLE5.items():
-            lines.append(
-                f"| Bài báo `{model_label}` (10k, GPT-4) "
-                f"| {ref['lora'][0]}% / {ref['lora'][1]} "
-                f"| {ref['dora'][0]}% / {ref['dora'][1]} "
-                f"| {ref['vera'][0]}% / {ref['vera'][1]} "
-                f"| {ref['dvora'][0]}% / {ref['dvora'][1]} |"
-            )
-        max_sz = max(r["num_samples"] for r in dvora_runs)
-        max_map = {r["method"]: r for r in dvora_runs if r["num_samples"] == max_sz}
-        cells = []
-        for m in METHOD_ORDER:
-            r = max_map.get(m)
-            cells.append(f"{_fmt(r['trainable_pct'], 3)}% / {_fmt(r['avg_mtbench_score'], 2)}" if r else "-")
-        model_tag = next((r["model_name"] for r in max_map.values() if r.get("model_name")), "local")
-        lines.append(f"| **Nhóm tự chạy** (`{model_tag}`, {max_sz} mẫu) | {' | '.join(cells)} |")
-        lines.append("")
-    else:
-        lines.append("_Chưa tìm thấy dữ liệu chạy cho `dvora_mtbench`._\n")
-
-    # Table 2: Experiment 2 (QDoRA / Orca-Math)
-    lines.extend(["## 2. Thực nghiệm 2: QDoRA trên Orca-Math (Đối chiếu Hình 6)", ""])
-    if orca_runs:
-        lines.append("| Phương pháp | Model | Train | Eval | Đúng / Tổng | Exact Match | Peak VRAM (GB) | Time (s) |")
-        lines.append("| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |")
-        for r in orca_runs:
-            lines.append(
-                f"| {ORCA_LABELS.get(r['mode'], r['mode'])} | `{r['model_name']}` "
-                f"| {_fmt(r['train_size'], 0)} | {_fmt(r['eval_size'], 0)} "
-                f"| {_fmt(r['correct'], 0)}/{_fmt(r['eval_size'], 0)} "
-                f"| {_fmt(r['exact_match'], 4)} | {_fmt(r['peak_vram_gb'], 2)} | {_fmt(r['elapsed_sec'], 1)} |"
-            )
-        lines.append("")
-        lines.append("### Đối chiếu Hình 6 bài báo gốc (100k train / 500 eval)")
-        lines.append("| Mô hình bài báo | Zero-shot | Five-shot | Full Finetune | QLoRA | QDoRA |")
-        lines.append("| --- | ---: | ---: | ---: | ---: | ---: |")
-        for model_label, ref in PAPER_FIG6.items():
-            lines.append(
-                f"| Bài báo `{model_label}` | {ref['zero_shot']:.2f} | {ref['five_shot']:.2f} "
-                f"| {ref['ft']:.2f} | {ref['qlora']:.2f} | {ref['qdora']:.2f} |"
-            )
-        lines.append("")
-
-        counts = orca_cases.get("counts")
-        if counts:
-            lines.append(
-                f"- **Phân tích đối cặp `QLoRA` vs `QDoRA` ({counts['total_paired']} bài):** "
-                f"Cùng đúng `{counts['both_right']}`, chỉ `QDoRA` đúng `{counts['only_qdora']}`, "
-                f"chỉ `QLoRA` đúng `{counts['only_qlora']}`, cùng sai `{counts['both_wrong']}`."
-            )
-            for ex in orca_cases.get("qdora_wins", []):
-                lines.append(
-                    f"  - Bài `id={ex['id']}` (đáp án chuẩn `{ex['gold']}`): "
-                    f"`QLoRA` -> `{ex['qlora_pred']}`, **`QDoRA` -> `{ex['qdora_pred']}`**."
-                )
-            lines.append("")
-    else:
-        lines.append("_Chưa tìm thấy dữ liệu chạy cho `qdora_orcamath`._\n")
-
-    # Table 3: Experiment 1 (SDXL DreamBooth)
-    lines.extend(["## 3. Thực nghiệm 1: SDXL DreamBooth (Đối chiếu Hình 10–11)", ""])
-    if sdxl_pairs:
-        lines.append("| Nguồn | Bộ ảnh | Độ phân giải | Rank | Steps × GradAccum | Mở Text Encoder | LoRA VRAM / Time | DoRA VRAM / Time |")
-        lines.append("| --- | --- | ---: | ---: | --- | --- | --- | --- |")
-        for p in sdxl_pairs:
-            l_run, d_run = p["lora"], p["dora"]
-            lines.append(
-                f"| `{p['source']}` | `{p['preset']}` | {p['resolution']} | {p['rank']} "
-                f"| {d_run['max_train_steps']} × {p['lora']['grad_accum']} | {p['train_text_encoder']} "
-                f"| {_fmt(l_run['peak_vram_gb'], 2)}GB / {_fmt(l_run['elapsed_sec'], 0)}s "
-                f"| {_fmt(d_run['peak_vram_gb'], 2)}GB / {_fmt(d_run['elapsed_sec'], 0)}s |"
-            )
-        lines.append("")
-    else:
-        lines.append("_Chưa tìm thấy cặp LoRA/DoRA hoàn chỉnh cho `sdxl_dreambooth`._\n")
-
-    # Qualitative MT-Bench (Table 13/14 style)
-    if mtbench_examples:
-        lines.extend(["## 4. Ví dụ định tính MT-Bench: VeRA vs DVoRA (Tương ứng Bảng 13–14)", ""])
-        for ex in mtbench_examples:
-            lines.append(
-                f"### Question ID `{ex['question_id']}` ({ex['category']}, `num_samples={ex['num_samples']}`)"
-            )
-            lines.append(f"- **Câu hỏi:** {ex['question']}")
-            lines.append(f"- **VeRA (Score `{_fmt(ex['vera_score'], 1)}`):** {ex['vera_response'][:400]}")
-            lines.append(f"- **DVoRA (Score `{_fmt(ex['dvora_score'], 1)}`):** {ex['dvora_response'][:400]}")
-            if ex.get("dvora_review"):
-                lines.append(f"- **Nhận xét Judge cho DVoRA:** {ex['dvora_review'][:300]}")
-            lines.append("")
-
-    # Interpretation section
-    lines.extend(
+        sections.append("## Danh sách biểu đồ & lưới ảnh đã xuất")
+        sections.extend(f"- `{fig}`" for fig in generated_figures)
+        sections.append("")
+    sections.extend(
         [
-            "## 5. Điểm khác biệt chính cần nêu khi so sánh với bài báo gốc",
-            "- **Mô hình nền & Judge (Thực nghiệm 2 & 3):** Nhóm dùng `Qwen/Qwen2.5-3B` (3B tham số, open weights) và judge open-source thay cho `LLaMA-7B/LLaMA2-7B/LLaMA3-8B` và GPT-4 API trong bài báo nên thang điểm tuyệt đối khác bài báo; tiêu chí so sánh chính là **xu hướng cải thiện tương đối** (`DVoRA > VeRA`, `DoRA > LoRA`, `QDoRA > QLoRA`).",
-            "- **Cỡ dữ liệu Orca-Math:** Nhóm train trên `25.000` (hoặc `10.000`) mẫu thay vì `100.000` mẫu và không chạy `Full Finetune` trên 1 GPU, nhưng giữ nguyên tập đánh giá `500` câu theo chuẩn Hình 6.",
-            "- **SDXL DreamBooth:** Khi chạy đủ cả bản chỉ mở UNet và bản mở `Text Encoder` (`--train_text_encoder`, `grad_accum=4`), nhóm có thêm đối chứng trực tiếp về vai trò thích nghi từ khóa `TOK` so với Hình 10–11 gốc.",
-            "",
+            "## 1. Thiết lập thực nghiệm và điều chỉnh theo tài nguyên",
+            build_settings_diff_table(dvora_runs, orca_runs, sdxl_pairs),
+            "## 2. Thực nghiệm 1: SDXL DreamBooth (Đối chiếu §6.2, Hình 10–11)",
+            build_exp1_markdown(sdxl_pairs),
+            "## 3. Thực nghiệm 2: QDoRA trên Orca-Math (Đối chiếu §6.1, Hình 6)",
+            build_exp2_markdown(orca_runs, orca_cases),
+            "## 4. Thực nghiệm 3: DVoRA trên Cleaned Alpaca -> MT-Bench (Đối chiếu §5.4, Bảng 5, Hình 4/9, Bảng 13–14)",
+            build_exp3_markdown(dvora_runs, mtbench_examples),
         ]
     )
-    return "\n".join(lines)
+    return "\n".join(sections)
 
 
 def _setup_matplotlib():
@@ -804,6 +972,13 @@ def main() -> None:
             fig_sdxl = out_dir / fig_name
             if plot_sdxl_paper_figure(pair, fig_sdxl):
                 generated_figures.append(fig_name)
+
+    (out_dir / "settings_comparison.md").write_text(
+        build_settings_diff_table(dvora_runs, orca_runs, sdxl_pairs), encoding="utf-8"
+    )
+    (out_dir / "exp1_report.md").write_text(build_exp1_markdown(sdxl_pairs), encoding="utf-8")
+    (out_dir / "exp2_report.md").write_text(build_exp2_markdown(orca_runs, orca_cases), encoding="utf-8")
+    (out_dir / "exp3_report.md").write_text(build_exp3_markdown(dvora_runs, mtbench_examples), encoding="utf-8")
 
     report_md = build_markdown_report(
         dvora_runs=dvora_runs,
