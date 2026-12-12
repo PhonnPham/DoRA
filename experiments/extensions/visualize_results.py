@@ -409,14 +409,20 @@ def build_settings_diff_table(
         res_list = ", ".join(str(x) for x in sorted({p["resolution"] for p in sdxl_pairs}))
         ranks = ", ".join(str(x) for x in sorted({p["rank"] for p in sdxl_pairs}))
         te_modes = sorted({p["train_text_encoder"] for p in sdxl_pairs})
-        te_desc = "Mở Text Encoder + UNet" if True in te_modes and False not in te_modes else (
+        te_only = True in te_modes and False not in te_modes
+        te_desc = "Mở Text Encoder + UNet" if te_only else (
             "Gồm cả bản UNet-only và mở Text Encoder" if len(te_modes) > 1 else "Chỉ train UNet"
+        )
+        te_note = (
+            "Chỉ bật DoRA trên UNet, mở LoRA Text Encoder (`FP32`) với `grad_accum=4` để tránh OOM/NaN trên 1 GPU Colab."
+            if te_only
+            else "Tối ưu VRAM trên 1 GPU Colab (`24GB L4`), loại bỏ Text Encoder ở bản nhẹ rồi mở lại LoRA Text Encoder (`FP32`) với `grad_accum=4` để tránh OOM/NaN."
         )
         lines.append(
             f"| **TN1: SDXL DreamBooth** (§6.2) "
             f"| `SDXL-1.0`, `3D Icon` & `LEGO`, `1024px`, script nâng cao HF (`train_text_encoder_ti` / Prodigy) "
             f"| `SDXL-1.0`, bộ `{presets}`, `{res_list}px`, `rank={ranks}`, `{te_desc}` "
-            f"| Tối ưu VRAM trên 1 GPU Colab (`24GB L4`), loại bỏ Text Encoder ở bản nhẹ rồi mở lại LoRA Text Encoder (`FP32`) với `grad_accum=4` để tránh OOM/NaN. |"
+            f"| {te_note} |"
         )
     else:
         lines.append("| **TN1: SDXL DreamBooth** (§6.2) | `SDXL-1.0`, `3D Icon` & `LEGO`, `1024px` | _Chưa có dữ liệu_ | - |")
@@ -932,7 +938,7 @@ def parse_args() -> argparse.Namespace:
         "--sdxl_root",
         nargs="*",
         default=[],
-        help="Optional extra Drive root(s) containing separate sdxl_dreambooth runs (e.g. DoRA_sdxl_te).",
+        help="Optional Drive root(s) to load sdxl_dreambooth runs exclusively instead of --drive_root (e.g. DoRA_sdxl_te).",
     )
     parser.add_argument("--out_dir", default=None, help="Output folder for PNG figures and Markdown report.")
     parser.add_argument("--skip_plots", action="store_true", help="Write Markdown/JSON summaries without rendering PNGs.")
@@ -942,7 +948,7 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
     args = parse_args()
     drive_root = Path(args.drive_root)
-    sdxl_roots = [Path(p) for p in args.sdxl_root] + [drive_root]
+    sdxl_roots = [Path(p) for p in args.sdxl_root] if args.sdxl_root else [drive_root]
     out_dir = Path(args.out_dir) if args.out_dir else (drive_root / "report_artifacts")
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -966,6 +972,8 @@ def main() -> None:
         if plot_orcamath_fig6(orca_runs, fig_orca):
             generated_figures.append(fig_orca.name)
 
+        for old_sdxl in out_dir.glob("exp1_*.png"):
+            old_sdxl.unlink()
         for pair in sdxl_pairs:
             te_tag = "_te" if pair["train_text_encoder"] else ""
             fig_name = f"exp1_{pair['source']}_{pair['preset']}_r{pair['rank']}{te_tag}.png"

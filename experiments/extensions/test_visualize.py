@@ -162,6 +162,13 @@ class VisualizeResultsTest(unittest.TestCase):
     def test_cli_writes_all_modular_artifacts(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root_main, root_sdxl = self._build_synthetic_tree(tmp)
+            for method in ("lora", "dora"):
+                v2_sdir = root_main / "sdxl_dreambooth" / f"3d_icon_{method}_res1024_r8_s42"
+                _write_json(v2_sdir / "config.json", {"preset": "3d_icon", "method": method, "resolution": 1024, "rank": 8, "train_text_encoder": False, "grad_accum": 1, "max_train_steps": 800, "seed": 42})
+                _write_json(v2_sdir / "metrics.json", {"preset": "3d_icon", "method": method, "resolution": 1024, "rank": 8, "train_text_encoder": False, "grad_accum": 1, "max_train_steps": 800, "peak_vram_gb": 15.0, "elapsed_sec": 1000.0})
+                (v2_sdir / "samples").mkdir(parents=True, exist_ok=True)
+                (v2_sdir / "samples" / "seed_0.png").write_bytes(b"PNG_PLACEHOLDER")
+
             out_dir = root_main / "report_artifacts"
             subprocess.run(
                 [
@@ -186,6 +193,13 @@ class VisualizeResultsTest(unittest.TestCase):
                 "report_summary.json",
             ):
                 self.assertTrue((out_dir / fname).exists(), msg=f"Missing {fname}")
+
+            summary = json.loads((out_dir / "report_summary.json").read_text(encoding="utf-8"))
+            self.assertEqual(summary["sdxl_roots"], [str(root_sdxl)])
+            self.assertEqual(len(summary["sdxl_runs"]), 2)
+            self.assertTrue(all(r["source"] == "DoRA_sdxl_te" for r in summary["sdxl_runs"]))
+            self.assertEqual(len(summary["dvora_runs"]), 8)
+            self.assertEqual(len(summary["orca_runs"]), 4)
 
 
 if __name__ == "__main__":
