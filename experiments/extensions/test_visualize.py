@@ -169,6 +169,15 @@ class VisualizeResultsTest(unittest.TestCase):
                 (v2_sdir / "samples").mkdir(parents=True, exist_ok=True)
                 (v2_sdir / "samples" / "seed_0.png").write_bytes(b"PNG_PLACEHOLDER")
 
+            root_orca = Path(tmp) / "DoRA_orcamath_opt"
+            for mode, acc in (("zero_shot", 0.448), ("five_shot", 0.554), ("qlora", 0.628), ("qdora", 0.624)):
+                odir = root_orca / "qdora_orcamath" / f"Qwen2.5-3B_{mode}_opt"
+                _write_json(odir / "config.json", {"mode": mode, "model_name": "Qwen/Qwen2.5-3B", "train_size": 25000, "eval_size": 500})
+                _write_json(
+                    odir / "metrics.json",
+                    {"mode": mode, "model_name": "Qwen/Qwen2.5-3B", "train_size": 25000, "eval_size": 500, "correct": int(round(acc * 500)), "exact_match": acc, "peak_vram_gb": 8.0, "elapsed_sec": 1200.0},
+                )
+
             out_dir = root_main / "report_artifacts"
             subprocess.run(
                 [
@@ -178,6 +187,8 @@ class VisualizeResultsTest(unittest.TestCase):
                     str(root_main),
                     "--sdxl_root",
                     str(root_sdxl),
+                    "--orca_root",
+                    str(root_orca),
                     "--out_dir",
                     str(out_dir),
                     "--skip_plots",
@@ -195,11 +206,14 @@ class VisualizeResultsTest(unittest.TestCase):
                 self.assertTrue((out_dir / fname).exists(), msg=f"Missing {fname}")
 
             summary = json.loads((out_dir / "report_summary.json").read_text(encoding="utf-8"))
+            self.assertEqual(summary["orca_root"], str(root_orca))
             self.assertEqual(summary["sdxl_roots"], [str(root_sdxl)])
             self.assertEqual(len(summary["sdxl_runs"]), 2)
             self.assertTrue(all(r["source"] == "DoRA_sdxl_te" for r in summary["sdxl_runs"]))
             self.assertEqual(len(summary["dvora_runs"]), 8)
             self.assertEqual(len(summary["orca_runs"]), 4)
+            by_mode = {r["mode"]: r["exact_match"] for r in summary["orca_runs"]}
+            self.assertEqual(by_mode["qdora"], 0.624)
 
 
 if __name__ == "__main__":

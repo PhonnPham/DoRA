@@ -935,6 +935,11 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Visualize and compare team/03-extensions results against DoRA v6.")
     parser.add_argument("--drive_root", default=str(default_root), help="Primary run root (e.g. DoRA_extensions_v2).")
     parser.add_argument(
+        "--orca_root",
+        default=None,
+        help="Optional Drive root to load qdora_orcamath runs instead of --drive_root (e.g. DoRA_orcamath_opt).",
+    )
+    parser.add_argument(
         "--sdxl_root",
         nargs="*",
         default=[],
@@ -948,12 +953,13 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
     args = parse_args()
     drive_root = Path(args.drive_root)
+    orca_root = Path(args.orca_root) if args.orca_root else drive_root
     sdxl_roots = [Path(p) for p in args.sdxl_root] if args.sdxl_root else [drive_root]
     out_dir = Path(args.out_dir) if args.out_dir else (drive_root / "report_artifacts")
     out_dir.mkdir(parents=True, exist_ok=True)
 
     dvora_runs = load_dvora_runs(drive_root)
-    orca_runs = load_orcamath_runs(drive_root)
+    orca_runs = load_orcamath_runs(orca_root)
     sdxl_runs, sdxl_pairs = load_sdxl_runs(sdxl_roots)
     mtbench_examples = extract_mtbench_qualitative_examples(dvora_runs)
     orca_cases = extract_orcamath_case_studies(orca_runs)
@@ -1006,6 +1012,7 @@ def main() -> None:
         out_dir / "report_summary.json",
         {
             "drive_root": str(drive_root),
+            "orca_root": str(orca_root),
             "sdxl_roots": [str(p) for p in sdxl_roots],
             "generated_figures": generated_figures,
             "dvora_runs": compact_dvora,
