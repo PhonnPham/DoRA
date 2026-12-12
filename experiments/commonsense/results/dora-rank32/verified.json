@@ -1,0 +1,65 @@
+[
+  {
+    "model": "llama3-8b",
+    "rank": 32,
+    "precision": "fp16",
+    "batch_size": 4,
+    "source_commit": "6347a1f250e226985ee390f814fa4d4903b77734",
+    "dataset_revision": "816657208af4db747803f87ba40a4c71383fed7a",
+    "adapter_sha256": "bcadf51315854cdd1840b5f8ede293102b011fece0b87a7b97aa3b1870b10886",
+    "kaggle_kernel": "vnphnphm/dora-study-reproduction-llama3-8b-r32-rep-d5ce8ae8",
+    "tasks": [
+      {
+        "model": "llama3-8b",
+        "task": "boolq",
+        "count": 3270,
+        "correct": 2441,
+        "invalid": 0,
+        "accuracy_pct": 74.64831804281346,
+        "paper_accuracy_pct": 74.6,
+        "delta_pp": 0.04831804281346308,
+        "seconds": 2258.0295845980004,
+        "prediction_file_sha256": "fc10ae65c43f8f46b804fa67144b2220ae6d1ecf4dcc92899359414e0e8d9c33"
+      },
+      {
+        "model": "llama3-8b",
+        "task": "piqa",
+        "count": 1838,
+        "correct": 1641,
+        "invalid": 0,
+        "accuracy_pct": 89.28182807399347,
+        "paper_accuracy_pct": 89.3,
+        "delta_pp": -0.018171926006530725,
+        "seconds": 1676.3056548010009,
+        "prediction_file_sha256": "d470d62bd41c8c5632c67d92d2424864e3cf40be3fbf2baefd0cbdbad25541f3"
+      },
+      {
+        "model": "llama3-8b",
+        "task": "arc_c",
+        "count": 1172,
+        "correct": 942,
+        "invalid": 0,
+        "accuracy_pct": 80.37542662116041,
+        "paper_accuracy_pct": 80.4,
+        "delta_pp": -0.024573378839590987,
+        "seconds": 731.3842827029957,
+        "prediction_file_sha256": "a7f3a2b323702ee36651abe60e4ef75bd8af0b869168b9fbf8b2c5f8b58cbfa4"
+      },
+      {
+        "model": "llama3-8b",
+        "task": "hellaswag",
+        "count": 10042,
+        "correct": 9591,
+        "invalid": 5,
+        "accuracy_pct": 95.50886277633937,
+        "paper_accuracy_pct": 95.5,
+        "delta_pp": 0.00886277633937027,
+        "seconds": 16418.29692472899,
+        "prediction_file_sha256": "6b8ac56f59d167ca5a60981bff99be81bbae344f5f701ea99e441bda84eaa397"
+      }
+    ],
+    "avg4": 84.95360887857667,
+    "paper_avg4": 84.95,
+    "delta_avg4_pp": 0.0036088785766708043
+  }
+]

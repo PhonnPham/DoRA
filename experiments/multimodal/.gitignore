@@ -1,0 +1,5 @@
+# Local report/slide drafts (keep on PC, do not push binary docs to Git)
+*.docx
+*.pptx
+~$*
+__pycache__/

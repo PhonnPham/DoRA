@@ -1,0 +1,90 @@
+[
+  {
+    "model": "llama2-7b",
+    "scope": "smoke",
+    "rank": 32,
+    "alpha": 64,
+    "seed": 42,
+    "count": 80,
+    "correct": 63,
+    "accuracy_pct": 78.75,
+    "evaluation_seconds": 76.57919835600006,
+    "adapter_sha256": "4dc231bf296bea36fe700d50bd6ee259eba3d3595a0255beb1ffc97bdcdf0d6a",
+    "source_commit": "6347a1f250e226985ee390f814fa4d4903b77734",
+    "kaggle_kernel": "vnphnphm/dora-study-reproduction-llama2-7b-r32-smo-c12ea12e",
+    "tasks": {
+      "boolq": {
+        "count": 20,
+        "correct": 14,
+        "invalid": 0,
+        "accuracy_pct": 70.0,
+        "prediction_file_sha256": "d74f842c3c2cdc988e8fba9755b8efbfaf863c91b255d00b4e60297705dc2b4c"
+      },
+      "piqa": {
+        "count": 20,
+        "correct": 16,
+        "invalid": 0,
+        "accuracy_pct": 80.0,
+        "prediction_file_sha256": "0a50f47c60802fa08d1f4509c9d2718b3695f4191fb5581b562b83a6bc55011e"
+      },
+      "arc_c": {
+        "count": 20,
+        "correct": 15,
+        "invalid": 0,
+        "accuracy_pct": 75.0,
+        "prediction_file_sha256": "f11603ced5dc72a72bebe5eeff858271b36e221b9475a914ee7df4fed045e1f4"
+      },
+      "hellaswag": {
+        "count": 20,
+        "correct": 18,
+        "invalid": 0,
+        "accuracy_pct": 90.0,
+        "prediction_file_sha256": "886ecb841f47f46dd4886e5d528a16f33ad793fcb1fbb408ec9699cda4c529c4"
+      }
+    }
+  },
+  {
+    "model": "llama3-8b",
+    "scope": "smoke",
+    "rank": 32,
+    "alpha": 64,
+    "seed": 42,
+    "count": 80,
+    "correct": 67,
+    "accuracy_pct": 83.75,
+    "evaluation_seconds": 72.282133542,
+    "adapter_sha256": "bcadf51315854cdd1840b5f8ede293102b011fece0b87a7b97aa3b1870b10886",
+    "source_commit": "6347a1f250e226985ee390f814fa4d4903b77734",
+    "kaggle_kernel": "vnphnphm/dora-study-reproduction-llama3-8b-r32-smo-78cc03ca",
+    "tasks": {
+      "boolq": {
+        "count": 20,
+        "correct": 16,
+        "invalid": 0,
+        "accuracy_pct": 80.0,
+        "prediction_file_sha256": "3aefaaff6c459de985226ff119ecf2f3b303b4028cd7ffc201fa0eaf81388c8e"
+      },
+      "piqa": {
+        "count": 20,
+        "correct": 16,
+        "invalid": 0,
+        "accuracy_pct": 80.0,
+        "prediction_file_sha256": "2fa8bcb12b6e78f4491c08221de28cbf30ae585ab2e34becd4026beaf92f1630"
+      },
+      "arc_c": {
+        "count": 20,
+        "correct": 16,
+        "invalid": 0,
+        "accuracy_pct": 80.0,
+        "prediction_file_sha256": "a9abf0966f5136f5b09351f5cc3171fd7547d3b53467c424407144d319532499"
+      },
+      "hellaswag": {
+        "count": 20,
+        "correct": 19,
+        "invalid": 0,
+        "accuracy_pct": 95.0,
+        "prediction_file_sha256": "13aa9fb273e6b9d704943e7043d5d1554e82f8d36d943329f5a17e2741c446b9"
+      }
+    }
+  }
+]

@@ -1,0 +1,47 @@
+{
+  "experiment": "table_2_vl_bart_image",
+  "hardware": "Google Colab Pro · Tesla T4 (14.6 GB VRAM, 12.7 GB CPU RAM)",
+  "seed": 42,
+  "runs": [
+    {
+      "run_id": "vlbart_image_dora_t4_15gb_20261210_175158",
+      "method": "DoRA (self, 3 ep / 40k)",
+      "provenance": "adjusted",
+      "params_pct": 5.96,
+      "trainable_params": 8838912,
+      "total_params": 148262400,
+      "vqav2": 35.16,
+      "gqa": 32.10,
+      "nlvr2": 49.79,
+      "coco_cap": 11.20,
+      "avg": 32.06,
+      "final_vqa_loss": 0.7627,
+      "epoch_trajectory": {
+        "epoch_0": {"vqav2": 29.66, "gqa": 28.30, "nlvr2": 49.15, "coco_cap": 7.95, "vqa_loss": 1.0530},
+        "epoch_1": {"vqav2": 31.17, "gqa": 29.60, "nlvr2": 48.95, "coco_cap": 7.44, "vqa_loss": 0.8383},
+        "epoch_2": {"vqav2": 35.16, "gqa": 32.10, "nlvr2": 49.79, "coco_cap": 11.20, "vqa_loss": 0.7627}
+      },
+      "notes": "T4 fp16, bs=64, 3 epochs, train_topk=10k/task (40k total), valid_topk=1k/task (NLVR full 6982), r=128, alpha=128, Q/V shared adapter"
+    },
+    {
+      "run_id": "vlbart_image_lora_t4_15gb_20261210_182821",
+      "method": "LoRA (self, 3 ep / 40k)",
+      "provenance": "adjusted",
+      "params_pct": 17.73,
+      "trainable_params": 30044928,
+      "total_params": 169468416,
+      "vqav2": 32.82,
+      "gqa": 30.30,
+      "nlvr2": 51.83,
+      "coco_cap": 12.33,
+      "avg": 31.82,
+      "final_vqa_loss": 0.8551,
+      "epoch_trajectory": {
+        "epoch_0": {"vqav2": 29.21, "gqa": 26.40, "nlvr2": 49.14, "coco_cap": 7.76, "vqa_loss": 1.0632},
+        "epoch_1": {"vqav2": 31.00, "gqa": 28.30, "nlvr2": 51.29, "coco_cap": 11.39, "vqa_loss": 0.9074},
+        "epoch_2": {"vqav2": 32.82, "gqa": 30.30, "nlvr2": 51.83, "coco_cap": 12.33, "vqa_loss": 0.8551}
+      },
+      "notes": "T4 fp16, bs=64, 3 epochs, train_topk=10k/task (40k total), per-task LoRA (4x adapters without --use_single_lora); DoRA still beats avg (+0.24) with 3x fewer params"
+    }
+  ]
+}

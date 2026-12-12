@@ -1,0 +1,21 @@
+{
+  "id": "vnphnphm/dora-study-reproduction-llama2-7b-reprodu-3e7a34f3",
+  "id_no": 151282971,
+  "title": "dora study reproduction llama2 7b reprodu 3e7a34f3",
+  "code_file": "dora-study-reproduction-llama2-7b-reprodu-3e7a34f3.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_tpu": false,
+  "enable_internet": true,
+  "keywords": [
+    "gpu"
+  ],
+  "dataset_sources": [],
+  "kernel_sources": [],
+  "competition_sources": [],
+  "model_sources": [],
+  "docker_image": "gcr.io/kaggle-private-byod/python@sha256:fc720c15545eb096a510e1f085b17fc118387a007599424d953a4f327b71cacf",
+  "machine_shape": "NvidiaTeslaT4"
+}

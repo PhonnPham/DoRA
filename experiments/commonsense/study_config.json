@@ -1,0 +1,108 @@
+{
+  "adapter_repo": "sliuau/DoRA-weights",
+  "adapter_revision": "c266e51523330848a9ea493054a43af7dfa737be",
+  "official_adapters": {
+    "llama2-7b": {
+      "subfolder": "llama_dora_commonsense_checkpoints/LLama2-7B/dora_r16",
+      "config_sha256": "7d3f7d17c8769b81a1f385c6203f7ffd27c793849502fb8666b76798410d5407",
+      "weights_sha256": "4ff4fd3f852d1886a096e214745d90f3867e189868b72ff371ca852859e7b73a",
+      "rank": 16,
+      "alpha": 32
+    },
+    "llama3-8b": {
+      "subfolder": "llama_dora_commonsense_checkpoints/LLama3-8B/dora_r16",
+      "config_sha256": "29d1150deccbe98995246882d9e4ee2492e6577918b277006e4b352b641513f7",
+      "weights_sha256": "0ba2f6cb24fa2ac950d4c9820253ac35940d5a0fd40e84e1d9f9bdd1483877de",
+      "rank": 16,
+      "alpha": 32
+    }
+  },
+  "official_adapters_r32": {
+    "llama2-7b": {
+      "subfolder": "llama_dora_commonsense_checkpoints/LLama2-7B/dora_r32",
+      "config_sha256": "4285dcca978ee24f68a4d4898b2e4baaedd726c710785ef0513e4d754c7a5315",
+      "weights_sha256": "4dc231bf296bea36fe700d50bd6ee259eba3d3595a0255beb1ffc97bdcdf0d6a",
+      "rank": 32,
+      "alpha": 64
+    },
+    "llama3-8b": {
+      "subfolder": "llama_dora_commonsense_checkpoints/LLama3-8B/dora_r32",
+      "config_sha256": "541a194e528ab5dd89fa08c0a6b49d6d13912b0057cfe3d3f06e47fb710f162e",
+      "weights_sha256": "bcadf51315854cdd1840b5f8ede293102b011fece0b87a7b97aa3b1870b10886",
+      "rank": 32,
+      "alpha": 64
+    }
+  },
+  "native_train": {
+    "boolq": {
+      "path": "dataset/boolq/train.json",
+      "rows": 9427,
+      "sha256": "5ccbaceebaddc69765e1c4a363632196b81851d303696672165ab59ec4e48c83"
+    },
+    "piqa": {
+      "path": "dataset/piqa/train.json",
+      "rows": 16113,
+      "sha256": "d750ea06e70ce6af746f8315d2952a0a1488520794f934fd1f000286575e5702"
+    },
+    "siqa": {
+      "path": "dataset/social_i_qa/train.json",
+      "rows": 33410,
+      "sha256": "1ca995d6055a6be053bb54b4b4c7abe4cd0323940079071932c1f9129d589b17"
+    },
+    "hellaswag": {
+      "path": "dataset/hellaswag/train.json",
+      "rows": 39905,
+      "sha256": "729aeafa3f600650a92e1c992a888528ac8a1ccd562408736eee66bed2183b1a"
+    },
+    "winogrande": {
+      "path": "dataset/winogrande/train.json",
+      "rows": 63238,
+      "sha256": "154d4fc3ef6b065aff1b738150f3fbd8d497f8e32d7aaae114991a2ad912ae79"
+    },
+    "arc_c": {
+      "path": "dataset/ARC-Challenge/train.json",
+      "rows": 1119,
+      "sha256": "a9debff28aafed86a08211dc3584a3b6cb38edca8c56bb34cd5002ed54aeebfb"
+    },
+    "arc_e": {
+      "path": "dataset/ARC-Easy/train.json",
+      "rows": 2251,
+      "sha256": "6a06cece3dec32f4fb1c1b0fc29dab14be7cf3053b417290dbc6cd845359f5ff"
+    },
+    "obqa": {
+      "path": "dataset/openbookqa/train.json",
+      "rows": 4957,
+      "sha256": "a1e094eeea01f70c0baa880f37497b26700ae99b243927b9c529984de9b1fe90"
+    }
+  },
+  "evaluation": {
+    "tasks": [
+      "boolq",
+      "piqa",
+      "arc_c",
+      "hellaswag"
+    ],
+    "beams": 4,
+    "max_new_tokens": 32,
+    "batch_size": 1
+  },
+  "training": {
+    "seed": 42,
+    "train_size": 5000,
+    "epochs": 1,
+    "rank": 16,
+    "alpha": 32,
+    "dropout": 0.05,
+    "learning_rate": 0.0001,
+    "max_length": 256,
+    "micro_batch": 1,
+    "effective_batch": 16,
+    "warmup_steps": 20,
+    "save_steps": 50,
+    "optimizer": "adamw_torch",
+    "gradient_checkpointing": true,
+    "compute_dtype": "float16",
+    "quantization": "nf4-double",
+    "train_on_inputs": true
+  }
+}

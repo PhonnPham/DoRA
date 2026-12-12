@@ -1,0 +1,73 @@
+{
+  "run_id": "llava_pilot_dora_20261209_045654",
+  "timestamp_utc": "2026-12-09T04:56:55.001382+00:00",
+  "git_commit": "a7754d3",
+  "experiment": "llava_1_5_7b_pilot",
+  "method": "DORA",
+  "status": "pilot",
+  "provenance": "pilot",
+  "seed": 42,
+  "hardware": {
+    "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+    "python": "3.13.16",
+    "torch": "2.14.1+cu130",
+    "cuda_available": true,
+    "gpu_name": "Tesla T4",
+    "gpu_total_vram_gb": 14.56,
+    "gpu_count": 1
+  },
+  "peak_vram_gb": 0.072,
+  "runtime_sec": 0.57,
+  "paper_config": {
+    "rank": 128,
+    "alpha": 256,
+    "dropout": 0.05,
+    "lr": 0.0002,
+    "mm_projector_lr": 2e-05,
+    "target_modules": [
+      "q_proj",
+      "k_proj",
+      "v_proj",
+      "o_proj",
+      "up_proj",
+      "down_proj",
+      "gate_proj"
+    ]
+  },
+  "effective_config": {
+    "method": "dora",
+    "rank": 16,
+    "alpha": 32.0,
+    "dropout": 0.05,
+    "steps": 6,
+    "batch_size": 4,
+    "seed": 42,
+    "out_dir": "/content/drive/MyDrive/DoRA_team02_results/pilot_llava"
+  },
+  "deviations": "TinyLLaVA structural pilot (4 layers, 28 target projections + mm_projector).",
+  "metrics": {
+    "method": "DORA",
+    "replaced_layers": 28,
+    "target_modules": [
+      "q_proj",
+      "k_proj",
+      "v_proj",
+      "o_proj",
+      "up_proj",
+      "down_proj",
+      "gate_proj"
+    ],
+    "params": {
+      "total_params": 5391232,
+      "trainable_params": 651136,
+      "trainable_pct": 12.0777
+    },
+    "initial_loss": 7.041,
+    "final_loss": 6.9138,
+    "merge_max_abs_diff": 1.430511474609375e-06,
+    "runtime_sec": 0.57,
+    "peak_vram_gb": 0.072
+  },
+  "artifacts": {},
+  "command": ""
+}

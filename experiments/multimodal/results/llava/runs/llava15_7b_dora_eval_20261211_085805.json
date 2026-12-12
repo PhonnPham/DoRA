@@ -1,0 +1,114 @@
+{
+  "run_id": "llava15_7b_dora_eval_20261211_085805",
+  "timestamp_utc": "2026-12-11T08:58:05.167792+00:00",
+  "git_commit": "2ce5743",
+  "experiment": "llava_1_5_7b_table12",
+  "method": "DoRA",
+  "status": "completed",
+  "provenance": "adjusted",
+  "seed": 42,
+  "hardware": {
+    "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+    "python": "3.13.18",
+    "torch": "2.14.1+cu130",
+    "cuda_available": true,
+    "gpu_name": "Tesla T4",
+    "gpu_total_vram_gb": 14.56,
+    "gpu_count": 1
+  },
+  "peak_vram_gb": 7.3018,
+  "runtime_sec": null,
+  "paper_config": {
+    "rank": 128,
+    "alpha": 256,
+    "dropout": 0.05,
+    "target_modules": [
+      "q_proj",
+      "k_proj",
+      "v_proj",
+      "o_proj",
+      "up_proj",
+      "down_proj",
+      "gate_proj"
+    ],
+    "dataset": "llava_v1_5_mix665k"
+  },
+  "effective_config": {
+    "method": "dora",
+    "train_samples": 60,
+    "max_samples": 100,
+    "benchmarks": "vqav2,gqa,vizwiz,sqa,vqat,pope,mmbench",
+    "rank": 32,
+    "alpha": 64,
+    "no_4bit": false,
+    "seed": 42,
+    "out_dir": "/content/drive/MyDrive/DoRA_team02_results/llava",
+    "params": {
+      "method": "dora",
+      "load_in_4bit": true,
+      "trainable_params": 86106112,
+      "total_params": 3750049792,
+      "trainable_pct": 2.2961
+    }
+  },
+  "deviations": "HF llava-1.5-7b-hf + 4-bit=True, ScienceQA FT steps=60, HF streaming eval n=100/benchmark",
+  "metrics": {
+    "finetune": {
+      "train_samples": 60,
+      "initial_loss": 1.9219,
+      "final_loss": 0.246,
+      "runtime_sec": 2209.45,
+      "peak_vram_gb": 7.3018
+    },
+    "benchmarks": {
+      "vqav2": {
+        "score": 76.67,
+        "n": 100,
+        "metric": "VQA Acc (val)",
+        "runtime_sec": 1069.2
+      },
+      "gqa": {
+        "score": 47.0,
+        "n": 100,
+        "metric": "Accuracy (testdev)",
+        "runtime_sec": 1044.5
+      },
+      "vizwiz": {
+        "score": 69.67,
+        "n": 100,
+        "metric": "VQA Acc (val)",
+        "runtime_sec": 1388.2
+      },
+      "sqa": {
+        "score": 59.0,
+        "n": 100,
+        "metric": "Accuracy",
+        "runtime_sec": 981.7
+      },
+      "vqat": {
+        "score": 40.0,
+        "n": 100,
+        "metric": "VQA Acc",
+        "runtime_sec": 1426.3
+      },
+      "pope": {
+        "score": 81.25,
+        "accuracy": 82.0,
+        "n": 100,
+        "metric": "F1",
+        "runtime_sec": 932.1
+      },
+      "mmbench": {
+        "score": 60.0,
+        "n": 100,
+        "metric": "Accuracy (dev)",
+        "runtime_sec": 990.6
+      }
+    },
+    "avg": 61.94
+  },
+  "artifacts": {
+    "scorecard": "/content/drive/MyDrive/DoRA_team02_results/llava/table12_scorecard.json"
+  },
+  "command": ""
+}

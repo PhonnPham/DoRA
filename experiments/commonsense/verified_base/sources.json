@@ -1,0 +1,128 @@
+{
+  "llama2-7b": {
+    "reference_repository": "meta-llama/Llama-2-7b-hf",
+    "reference_revision": "01c7f73d771dfac7d292323805ebc428287df4f9",
+    "repository": "NousResearch/Llama-2-7b-hf",
+    "revision": "8efe6c9b93655b934e27bd9981e3ec13e55aee9d",
+    "files": {
+      "LICENSE.txt": {
+        "algorithm": "git-blob-sha1",
+        "digest": "51089e27e6764fb9f72c06a0f3710699fb6c9448",
+        "official_metadata": false
+      },
+      "USE_POLICY.md": {
+        "algorithm": "git-blob-sha1",
+        "digest": "abbcc199b2d1e4feb5d7e40c0bd67e1b0ce29e97",
+        "official_metadata": false
+      },
+      "config.json": {
+        "algorithm": "git-blob-sha1",
+        "digest": "34f901200fa131819b355bc4bed876c957a77a5a",
+        "official_metadata": true
+      },
+      "generation_config.json": {
+        "algorithm": "git-blob-sha1",
+        "digest": "aa1b3d3486df56a0699ce90c33283b13556fb5a3",
+        "official_metadata": true
+      },
+      "model-00001-of-00002.safetensors": {
+        "algorithm": "sha256",
+        "digest": "4ec71fd53e99766de38f24753b30c9e8942630e9e576a1ba27b0ec531e87be41",
+        "official_metadata": false
+      },
+      "model-00002-of-00002.safetensors": {
+        "algorithm": "sha256",
+        "digest": "41780b5dac322ac35598737e99208d90bdc632a1ba3389ebedbb46a1d8385a7f",
+        "official_metadata": false
+      },
+      "model.safetensors.index.json": {
+        "algorithm": "git-blob-sha1",
+        "digest": "8b6245796e966e50960a317e4a54aa7bf73b0186",
+        "official_metadata": false
+      },
+      "special_tokens_map.json": {
+        "algorithm": "git-blob-sha1",
+        "digest": "451134b2ddc2e78555d1e857518c54b4bdc2e87d",
+        "official_metadata": true
+      },
+      "tokenizer.model": {
+        "algorithm": "sha256",
+        "digest": "9e556afd44213b6bd1be2b850ebbbd98f5481437a8021afaf58ee7fb1818d347",
+        "official_metadata": false
+      },
+      "tokenizer_config.json": {
+        "algorithm": "git-blob-sha1",
+        "digest": "2ef41cbc275000b29afe157ba487f0530b8c26dc",
+        "official_metadata": true
+      }
+    }
+  },
+  "llama3-8b": {
+    "reference_repository": "meta-llama/Meta-Llama-3-8B",
+    "reference_revision": "8cde5ca8380496c9a6cc7ef3a8b46a0372a1d920",
+    "repository": "NousResearch/Meta-Llama-3-8B",
+    "revision": "315b20096dc791d381d514deb5f8bd9c8d6d3061",
+    "files": {
+      "LICENSE": {
+        "algorithm": "git-blob-sha1",
+        "digest": "4c763399690c7fec642231350756e4ee9184b5ce",
+        "official_metadata": false
+      },
+      "USE_POLICY.md": {
+        "algorithm": "git-blob-sha1",
+        "digest": "6f8e5f6e3243c92046a133c92eb62b1ed7975a0b",
+        "official_metadata": false
+      },
+      "config.json": {
+        "algorithm": "git-blob-sha1",
+        "digest": "7784fbf6342de338b736f884a49b08f270c5e9c8",
+        "official_metadata": false
+      },
+      "generation_config.json": {
+        "algorithm": "git-blob-sha1",
+        "digest": "22550a806e8cfce3b346a520348e14b765287805",
+        "official_metadata": false
+      },
+      "model-00001-of-00004.safetensors": {
+        "algorithm": "sha256",
+        "digest": "f2c144103072514542e327fa8080bd375cb300f2d453fba9ca3aea81d0d4cf33",
+        "official_metadata": false
+      },
+      "model-00002-of-00004.safetensors": {
+        "algorithm": "sha256",
+        "digest": "d9eee5f23d94405d90b7e9ff88b9443fee42f8528a658f54214c2aba7530d80c",
+        "official_metadata": false
+      },
+      "model-00003-of-00004.safetensors": {
+        "algorithm": "sha256",
+        "digest": "4b8fbc5e113f69768dd8de84661ea20af8a32b734a9976144b4236c447b40ccc",
+        "official_metadata": false
+      },
+      "model-00004-of-00004.safetensors": {
+        "algorithm": "sha256",
+        "digest": "5dc34e6bdf2da9e35f0d93b5c333c870f3677dc43dc3a91ea3a8ad28a1fe1acb",
+        "official_metadata": false
+      },
+      "model.safetensors.index.json": {
+        "algorithm": "git-blob-sha1",
+        "digest": "0fd8120f1c6acddc268ebc2583058efaf699a771",
+        "official_metadata": false
+      },
+      "special_tokens_map.json": {
+        "algorithm": "git-blob-sha1",
+        "digest": "d8cd5076496dbe4be2320312abc10adc43097b81",
+        "official_metadata": false
+      },
+      "tokenizer.json": {
+        "algorithm": "git-blob-sha1",
+        "digest": "b197f72effb9d5ed16ee0f5663e11e4cfac2ba62",
+        "official_metadata": false
+      },
+      "tokenizer_config.json": {
+        "algorithm": "git-blob-sha1",
+        "digest": "72193e9eb5cb6126087980deffb4930ec27a72a9",
+        "official_metadata": false
+      }
+    }
+  }
+}

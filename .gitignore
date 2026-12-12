@@ -6,6 +6,20 @@ __pycache__/
 .env
 .env.*
 !.env.example
+
+# Local service credentials and screenshots
+.kaggle/
+kaggle.json
+access_token
+access_token_cache.json
+kaggle_token.*
+kaggle-token.*
+.huggingface/
+/.cache/huggingface/
+hf_token
+HF_TOKEN
+.netrc
+
 /runs/
 /checkpoints/
 docs/
