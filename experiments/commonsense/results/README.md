@@ -3,6 +3,7 @@
 Các kết quả thử ngắn trước kế hoạch mới được lưu trong lịch sử Git đến commit `8f9c372`.
 Báo cáo theo kế hoạch mới chỉ điền điểm cho các lượt đã chấm đầy đủ trên những split đã ghim.
 
+- [CSV kết quả cuối đối chiếu DoRA v6](dora-paper-comparison.csv) ghi 24 điểm đã xác minh trên sáu benchmark và trung bình của từng cấu hình LLaMA2/LLaMA3 ở hai hạng.
 - [Báo cáo hoàn chỉnh DoRA† rank 16](dora-rank16/report.html) và [điểm bốn bộ trên cả hai model](dora-rank16/benchmarks.csv).
 - [Báo cáo DoRA rank 32](dora-rank32/report.html) và [điểm đã đối soát](dora-rank32/benchmarks.csv).
 - [Báo cáo so sánh với Bảng 1](kaggle-latest/report.html) và [điểm từng benchmark](kaggle-latest/benchmarks.csv).
