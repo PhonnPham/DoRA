@@ -108,6 +108,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--batch_size", type=int, default=4)
     parser.add_argument("--grad_accum", type=int, default=4)
     parser.add_argument("--eval_batch_size", type=int, default=8)
+    parser.add_argument(
+        "--optim",
+        default=None,
+        help="Override Trainer optimizer (defaults to paged_adamw_8bit for 4-bit modes, adamw_torch for ft).",
+    )
     parser.add_argument("--save_steps", type=int, default=50)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--drive_root", default=None)
@@ -207,7 +212,7 @@ def main() -> None:
             save_strategy="steps",
             save_steps=args.save_steps,
             save_total_limit=2,
-            optim="paged_adamw_8bit" if args.mode in ("qlora", "qdora") else "adamw_torch",
+            optim=args.optim or ("paged_adamw_8bit" if args.mode in ("qlora", "qdora") else "adamw_torch"),
             report_to="none",
             seed=args.seed,
         )
