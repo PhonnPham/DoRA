@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DoRA† rank 16 trên Kaggle</title><style>
+body { max-width: 78rem; margin: auto; padding: 2rem 5vw; font: 16px/1.6 system-ui, sans-serif;
+       background: #f7f8fb; color: #172741; }
+h1, h2 { line-height: 1.2; }
+h2 { margin-top: 2.2rem; }
+.table { overflow-x: auto; border: 1px solid #d9e1ec; border-radius: .5rem; }
+table { border-collapse: collapse; width: 100%; background: white; }
+th, td { border-bottom: 1px solid #d9e1ec; padding: .55rem .75rem; text-align: left; }
+thead { background: #e9eef6; }
+td { white-space: nowrap; }
+figure { margin: 1rem 0; }
+img { max-width: 100%; height: auto; }
+a { color: #174d9e; }
+summary { cursor: pointer; }
+@media print { body { background: white; padding: 0; font-size: 10pt; }
+  th, td { padding: .2rem; white-space: normal; } tr, figure { break-inside: avoid; } }
+</style>
+<body><main><h1>DoRA† rank 16 trên Kaggle</h1>
+<p>Kết quả từ log các phiên Kaggle ngày 11/12/2026 cho 6/8 lượt chấm benchmark.
+Mỗi hàng dùng toàn bộ split kiểm thử. File dự đoán được tải về và kiểm tra sau khi phiên kết thúc.</p>
+<div class="table" tabindex="0"><table><thead><tr><th scope="col">Model</th><th scope="col">Benchmark</th><th scope="col">Đáp án đúng</th><th scope="col">Sai parse</th><th scope="col">Kaggle (%)</th><th scope="col">Bài báo (%)</th><th scope="col">Δ (điểm %)</th><th scope="col">Thời gian chấm (phút)</th></tr></thead><tbody><tr><td>LLaMA2-7B</td><td>BoolQ</td><td>2,355/3,270</td><td>0</td><td>72,02</td><td>72,00</td><td>0,02</td><td>21,14</td></tr><tr><td>LLaMA2-7B</td><td>PIQA</td><td>1,529/1,838</td><td>0</td><td>83,19</td><td>83,10</td><td>0,09</td><td>33,76</td></tr><tr><td>LLaMA2-7B</td><td>ARC-c</td><td>832/1,172</td><td>0</td><td>70,99</td><td>71,00</td><td>-0,01</td><td>18,38</td></tr><tr><td>LLaMA3-8B</td><td>BoolQ</td><td>2,437/3,270</td><td>0</td><td>74,53</td><td>74,50</td><td>0,03</td><td>20,06</td></tr><tr><td>LLaMA3-8B</td><td>PIQA</td><td>1,630/1,838</td><td>0</td><td>88,68</td><td>88,80</td><td>-0,12</td><td>21,25</td></tr><tr><td>LLaMA3-8B</td><td>ARC-c</td><td>926/1,172</td><td>0</td><td>79,01</td><td>79,10</td><td>-0,09</td><td>12,57</td></tr></tbody></table></div>
+<p>Chấm với FP16, batch 4, beam search 4 và tối đa 32 token sinh. Chênh lệch dùng đơn vị điểm phần trăm
+và đối chiếu DoRA† rank 16 của cùng model.</p>
+<p><a href="https://www.kaggle.com/code/vnphnphm/dora-study-reproduction-llama2-7b-reprodu-3e7a34f3/1">LLaMA2-7B trên Kaggle</a> · <a href="https://www.kaggle.com/code/vnphnphm/dora-study-reproduction-llama3-8b-reprodu-3679992a/1">LLaMA3-8B trên Kaggle</a> · <a href="https://arxiv.org/html/2402.09353v6#S5.T1">Bảng 1 của bài báo DoRA</a></p>
+</main></body></html>

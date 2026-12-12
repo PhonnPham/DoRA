@@ -1,0 +1,76 @@
+[
+  {
+    "model": "llama2-7b",
+    "kaggle_kernel": "vnphnphm/dora-study-reproduction-llama2-7b-reprodu-3e7a34f3",
+    "source_commit": "43d9bf5f5323a80ceeb0feb12ab506a49bcbd923",
+    "dataset_revision": "816657208af4db747803f87ba40a4c71383fed7a",
+    "adapter_rank": 16,
+    "adapter_sha256": "4ff4fd3f852d1886a096e214745d90f3867e189868b72ff371ca852859e7b73a",
+    "benchmarks": {
+      "boolq": {
+        "count": 3270,
+        "correct": 2355,
+        "invalid": 0,
+        "accuracy_pct": 72.01834862385321,
+        "paper_pct": 72.0,
+        "delta_pp": 0.018348623853214008,
+        "prediction_file_sha256": "a2c0b601dc13f6761ad5b6590a66326b2b7026d590316435757f935f9ad218a7"
+      },
+      "piqa": {
+        "count": 1838,
+        "correct": 1529,
+        "invalid": 0,
+        "accuracy_pct": 83.18824809575625,
+        "paper_pct": 83.1,
+        "delta_pp": 0.08824809575625636,
+        "prediction_file_sha256": "aba886e4ec78d815848c3846a1658574233f8fc4177e757c52d568ae4802a48f"
+      },
+      "arc_c": {
+        "count": 1172,
+        "correct": 832,
+        "invalid": 0,
+        "accuracy_pct": 70.98976109215018,
+        "paper_pct": 71.0,
+        "delta_pp": -0.010238907849824841,
+        "prediction_file_sha256": "d369e4a58f55abf752f98ffcfd5ad07bf65d7d7adac2a485023ffdc7de8192c0"
+      }
+    }
+  },
+  {
+    "model": "llama3-8b",
+    "kaggle_kernel": "vnphnphm/dora-study-reproduction-llama3-8b-reprodu-3679992a",
+    "source_commit": "43d9bf5f5323a80ceeb0feb12ab506a49bcbd923",
+    "dataset_revision": "816657208af4db747803f87ba40a4c71383fed7a",
+    "adapter_rank": 16,
+    "adapter_sha256": "0ba2f6cb24fa2ac950d4c9820253ac35940d5a0fd40e84e1d9f9bdd1483877de",
+    "benchmarks": {
+      "boolq": {
+        "count": 3270,
+        "correct": 2437,
+        "invalid": 0,
+        "accuracy_pct": 74.52599388379205,
+        "paper_pct": 74.5,
+        "delta_pp": 0.025993883792054362,
+        "prediction_file_sha256": "e0676383fd96aa3546deac8543dd1c7983e90745979431d185ad18cc54edc641"
+      },
+      "piqa": {
+        "count": 1838,
+        "correct": 1630,
+        "invalid": 0,
+        "accuracy_pct": 88.68335146898804,
+        "paper_pct": 88.8,
+        "delta_pp": -0.11664853101196115,
+        "prediction_file_sha256": "941551590231fc07d4a9f6ee2a3b94409656201510abff68253bc027b3223c27"
+      },
+      "arc_c": {
+        "count": 1172,
+        "correct": 926,
+        "invalid": 0,
+        "accuracy_pct": 79.01023890784982,
+        "paper_pct": 79.1,
+        "delta_pp": -0.08976109215016947,
+        "prediction_file_sha256": "ca7832a38a6f61f9490bdd0f7569381fb8e2cac9a0f2f0a23b3e2172db8ebcaf"
+      }
+    }
+  }
+]

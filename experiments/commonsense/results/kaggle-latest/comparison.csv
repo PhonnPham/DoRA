@@ -1,0 +1,13 @@
+model,method,rank,source,status,precision,placement,eval_batch_size,params_pct,boolq,piqa,hellaswag,arc_c,avg4,delta_avg4_pp,comparator,trainable_params,adapter_bytes,evaluation_seconds,training_seconds,last_loss,tokens_per_second,eval_peak_vram,train_peak_vram
+llama2-7b,LoRA,32,Paper,published,,,,0.83,69.8,79.9,83.6,64.7,74.50,,,,,,N/A,,,,
+llama2-7b,DoRA,16,Paper,published,,,,0.43,72.0,83.1,89.1,71.0,78.80,,,,,,N/A,,,,
+llama2-7b,DoRA,32,Paper,published,,,,0.84,71.8,83.7,89.1,68.2,78.20,,,,,,N/A,,,,
+llama2-7b,DoRA,16,Reproduced,complete,fp16,balanced,4,0.4274344912155615,72.01834862385321,83.18824809575625,89.07588129854611,70.98976109215018,78.82,0.01805977757643973,DoRA r16 (Paper),28925952,115878538,24225.326885406983,,,,"{""0"": {""allocated_bytes"": 10479225344, ""reserved_bytes"": 12574523392}, ""1"": {""allocated_bytes"": 10394352640, ""reserved_bytes"": 12360613888}}",{}
+llama2-7b,DoRA,32,Reproduced,partial,fp16,balanced,4,0.8384412346725287,71.7125382262997,83.89553862894451,,68.25938566552901,,,DoRA r32 (Paper),56975360,228076170,5607.870918285003,,,,"{""0"": {""allocated_bytes"": 10479225344, ""reserved_bytes"": 12587106304}, ""1"": {""allocated_bytes"": 10394352640, ""reserved_bytes"": 12381585408}}",{}
+llama2-7b,QDoRA,16,Self-trained,pending,,,,,,,,,,,,,,,,,,,
+llama3-8b,LoRA,32,Paper,published,,,,0.7,70.8,85.2,91.7,71.2,79.73,,,,,,N/A,,,,
+llama3-8b,DoRA,16,Paper,published,,,,0.35,74.5,88.8,95.5,79.1,84.48,,,,,,N/A,,,,
+llama3-8b,DoRA,32,Paper,published,,,,0.71,74.6,89.3,95.5,80.4,84.95,,,,,,N/A,,,,
+llama3-8b,DoRA,16,Reproduced,complete,fp16,balanced,4,0.3610458742732961,74.52599388379205,88.68335146898804,95.4690300736905,79.01023890784982,84.42,-0.052846416419896514,DoRA r16 (Paper),29097984,116566538,15163.199616272,,,,"{""0"": {""allocated_bytes"": 8660662272, ""reserved_bytes"": 9357492224}, ""1"": {""allocated_bytes"": 10474253312, ""reserved_bytes"": 11117002752}}",{}
+llama3-8b,DoRA,32,Reproduced,complete,fp16,balanced,4,0.709840169478392,74.64831804281346,89.28182807399347,95.50886277633937,80.37542662116041,84.95,0.0036088785766708043,DoRA r32 (Paper),57409536,229812746,21084.01644683099,,,,"{""0"": {""allocated_bytes"": 8661448704, ""reserved_bytes"": 9527361536}, ""1"": {""allocated_bytes"": 10474789888, ""reserved_bytes"": 11337203712}}",{}
+llama3-8b,QDoRA,16,Self-trained,pending,,,,,,,,,,,,,,,,,,,
