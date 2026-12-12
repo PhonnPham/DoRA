@@ -1,0 +1,29 @@
+model,rank,benchmark,correct,total,invalid,group_accuracy_pct,paper_accuracy_pct,difference_pp,status
+LLaMA2-7B,16,BoolQ,2355,3270,0,72.02,72.00,+0.02,verified
+LLaMA2-7B,16,PIQA,1529,1838,0,83.19,83.10,+0.09,verified
+LLaMA2-7B,16,HellaSwag,8945,10042,80,89.08,89.10,-0.02,verified
+LLaMA2-7B,16,ARC-Challenge,832,1172,0,70.99,71.00,-0.01,verified
+LLaMA2-7B,16,OpenBookQA,406,500,0,81.20,81.20,+0.00,verified
+LLaMA2-7B,16,WinoGrande,1052,1267,0,83.03,83.00,+0.03,verified
+LLaMA2-7B,16,Avg6 (macro),,,,79.92,79.90,+0.02,verified
+LLaMA2-7B,32,BoolQ,2345,3270,1,71.71,71.80,-0.09,verified
+LLaMA2-7B,32,PIQA,1542,1838,1,83.90,83.70,+0.20,verified
+LLaMA2-7B,32,HellaSwag,8947,10042,35,89.10,89.10,-0.00,verified
+LLaMA2-7B,32,ARC-Challenge,800,1172,0,68.26,68.20,+0.06,verified
+LLaMA2-7B,32,OpenBookQA,412,500,0,82.40,82.40,+0.00,verified
+LLaMA2-7B,32,WinoGrande,1046,1267,1,82.56,82.60,-0.04,verified
+LLaMA2-7B,32,Avg6 (macro),,,,79.65,79.63,+0.02,verified
+LLaMA3-8B,16,BoolQ,2437,3270,0,74.53,74.50,+0.03,verified
+LLaMA3-8B,16,PIQA,1630,1838,0,88.68,88.80,-0.12,verified
+LLaMA3-8B,16,HellaSwag,9587,10042,0,95.47,95.50,-0.03,verified
+LLaMA3-8B,16,ARC-Challenge,926,1172,0,79.01,79.10,-0.09,verified
+LLaMA3-8B,16,OpenBookQA,435,500,0,87.00,87.20,-0.20,verified
+LLaMA3-8B,16,WinoGrande,1073,1267,0,84.69,84.70,-0.01,verified
+LLaMA3-8B,16,Avg6 (macro),,,,84.90,84.97,-0.07,verified
+LLaMA3-8B,32,BoolQ,2441,3270,0,74.65,74.60,+0.05,verified
+LLaMA3-8B,32,PIQA,1641,1838,0,89.28,89.30,-0.02,verified
+LLaMA3-8B,32,HellaSwag,9591,10042,5,95.51,95.50,+0.01,verified
+LLaMA3-8B,32,ARC-Challenge,942,1172,0,80.38,80.40,-0.02,verified
+LLaMA3-8B,32,OpenBookQA,429,500,0,85.80,85.80,+0.00,verified
+LLaMA3-8B,32,WinoGrande,1084,1267,0,85.56,85.60,-0.04,verified
+LLaMA3-8B,32,Avg6 (macro),,,,85.20,85.20,-0.00,verified
