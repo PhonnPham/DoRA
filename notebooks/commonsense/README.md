@@ -32,6 +32,7 @@ Thư mục [kaggle](kaggle) lưu mã Python và metadata của các phiên API. 
 | LLaMA2-7B DoRA | Chạy thử 20 câu mỗi bộ | [Python](kaggle/llama2-7b-r32-smoke/dora-study-reproduction-llama2-7b-r32-smo-c12ea12e.py) |
 | LLaMA3-8B DoRA | Chạy thử 20 câu mỗi bộ | [Python](kaggle/llama3-8b-r32-smoke/dora-study-reproduction-llama3-8b-r32-smo-78cc03ca.py) |
 | LLaMA2-7B DoRA | BoolQ, PIQA, ARC-c | [Python](kaggle/llama2-7b-r32-phase1/dora-study-reproduction-llama2-7b-r32-rep-57f1346b.py) |
+| LLaMA2-7B DoRA, phiên tiếp theo | HellaSwag | [Python](kaggle/llama2-7b-r32-phase2/dora-study-reproduction-llama2-7b-r32-rep-dbb49f97.py) |
 | LLaMA3-8B DoRA | BoolQ, PIQA, ARC-c | [Python](kaggle/llama3-8b-r32-phase1/dora-study-reproduction-llama3-8b-r32-rep-e4e709a3.py) |
 | LLaMA3-8B DoRA, phiên tiếp theo | HellaSwag | [Python](kaggle/llama3-8b-r32-phase2/dora-study-reproduction-llama3-8b-r32-rep-d5ce8ae8.py) |
 
