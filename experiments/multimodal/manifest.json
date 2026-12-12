@@ -1,0 +1,82 @@
+{
+  "branch": "team/02-multimodal",
+  "paper": {
+    "title": "DoRA: Weight-Decomposed Low-Rank Adaptation",
+    "arxiv_id": "2402.09353v6",
+    "url": "https://arxiv.org/abs/2402.09353v6",
+    "reference_repo": "https://github.com/NVlabs/DoRA",
+    "reference_commit": "7e2f10abbe8efe212c8fca1d983ae1d04ef13a18"
+  },
+  "scope": {
+    "sections": ["3", "4 (VL-BART verification)", "5.2", "5.3", "A.1", "A.2 (VL-BART)", "A.3 (Tables 9-10)", "A.5 (Table 12)"],
+    "tables": ["Table 2", "Table 3", "Table 4", "Table 7 (VL-BART)", "Table 9", "Table 10", "Table 12"],
+    "figures": ["Figure 2 (Query Delta M / Delta D)", "Figure 7 (Value Delta M / Delta D)"]
+  },
+  "models": {
+    "vl_bart_image": {
+      "lm_backbone": "facebook/bart-base",
+      "vision_encoder": "CLIP-ResNet101 (RN101, 36 boxes, 224x224 downsampled)",
+      "reference_pipeline": "image_video_text_understanding/VL-T5",
+      "precomputed_features_gdrive_id": "1O_RU1iFh_sbItZCTkOHUrbVIQQ_89Djj (obsolete/removed by author)",
+      "precomputed_features_hf_mirror": "https://huggingface.co/datasets/ylsung/VL-Adapter-datasets"
+    },
+    "vl_bart_video": {
+      "lm_backbone": "facebook/bart-base",
+      "vision_encoder": "CLIP-ViT (VALUE processed video features, 64 boxes)",
+      "reference_pipeline": "image_video_text_understanding/VL-T5",
+      "data_source": "https://github.com/VALUE-Leaderboard/DataRelease"
+    },
+    "llava_1_5_7b": {
+      "lm_backbone": "lmsys/vicuna-7b-v1.5",
+      "vision_tower": "openai/clip-vit-large-patch14-336",
+      "pretrained_projector": "liuhaotian/llava-v1.5-mlp2x-336px-pretrain-vicuna-7b-v1.5",
+      "official_dora_weights": "sliuau/DoRA-weights (llava-v1.5-7b-dora-release)",
+      "instruction_dataset": "liuhaotian/LLaVA-Instruct-150K (llava_v1_5_mix665k.json)",
+      "eval_bundle_gdrive_id": "1atZSBBrAX54yYpxtVVW33zFvcnaHeFPy"
+    }
+  },
+  "benchmarks": {
+    "vl_bart_image": [
+      {"name": "VQAv2", "task_key": "vqa", "split": "karpathy_test", "metric": "VQA Accuracy", "eval_mode": "local"},
+      {"name": "GQA", "task_key": "gqa", "split": "testdev", "metric": "Accuracy", "eval_mode": "local"},
+      {"name": "NLVR2", "task_key": "nlvr", "split": "test-P", "metric": "Accuracy", "eval_mode": "local"},
+      {"name": "COCO Caption", "task_key": "caption", "split": "karpathy_test", "metric": "CIDEr", "eval_mode": "local (language_evaluation coco)"}
+    ],
+    "vl_bart_video": [
+      {"name": "TVQA", "task_key": "tvqa", "split": "val/test", "metric": "Accuracy", "eval_mode": "val=local, test=VALUE server"},
+      {"name": "How2QA", "task_key": "how2qa", "split": "val/test", "metric": "Accuracy", "eval_mode": "val=local, test=VALUE server"},
+      {"name": "TVC", "task_key": "tvc", "split": "val/test", "metric": "CIDEr", "eval_mode": "val=local, test=VALUE server"},
+      {"name": "YC2C", "task_key": "yc2c", "split": "val/test", "metric": "CIDEr", "eval_mode": "val=local, test=VALUE server"}
+    ],
+    "llava_1_5_7b": [
+      {"name": "VQAv2", "key": "vqav2", "split": "llava_vqav2_mscoco_test-dev2015", "metric": "VQA Acc", "eval_mode": "online_server", "server_url": "https://eval.ai/web/challenges/challenge-page/830/my-submission"},
+      {"name": "GQA", "key": "gqa", "split": "llava_gqa_testdev_balanced", "metric": "Acc", "eval_mode": "local"},
+      {"name": "VizWiz", "key": "vizwiz", "split": "llava_test", "metric": "VQA Acc", "eval_mode": "online_server", "server_url": "https://eval.ai/web/challenges/challenge-page/1911/my-submission"},
+      {"name": "ScienceQA", "key": "sqa", "split": "llava_test_CQM-A (IMG)", "metric": "Acc", "eval_mode": "local"},
+      {"name": "TextVQA", "key": "vqat", "split": "llava_textvqa_val_v051_ocr", "metric": "VQA Acc", "eval_mode": "local"},
+      {"name": "POPE", "key": "pope", "split": "llava_pope_test", "metric": "F1 (avg)", "eval_mode": "local"},
+      {"name": "MMBench", "key": "mmbench", "split": "mmbench_dev_20230712", "metric": "Acc", "eval_mode": "online_server", "server_url": "https://opencompass.org.cn/leaderboard-multimodal"}
+    ]
+  },
+  "paper_reference_results": {
+    "table_2_vl_bart_image": {
+      "FT":   {"params_pct": 100.0, "vqav2": 66.9, "gqa": 56.7, "nlvr2": 73.7, "coco_cap": 112.0, "avg": 77.3},
+      "LoRA": {"params_pct": 5.93,  "vqav2": 65.2, "gqa": 53.6, "nlvr2": 71.9, "coco_cap": 115.3, "avg": 76.5},
+      "DoRA": {"params_pct": 5.96,  "vqav2": 65.8, "gqa": 54.7, "nlvr2": 73.1, "coco_cap": 115.9, "avg": 77.4}
+    },
+    "table_3_vl_bart_video": {
+      "FT":   {"params_pct": 100.0, "tvqa": 76.3, "how2qa": 73.9, "tvc": 45.7, "yc2c": 154.0, "avg": 87.5},
+      "LoRA": {"params_pct": 5.17,  "tvqa": 75.5, "how2qa": 72.9, "tvc": 44.6, "yc2c": 140.9, "avg": 83.5},
+      "DoRA": {"params_pct": 5.19,  "tvqa": 76.3, "how2qa": 74.1, "tvc": 45.8, "yc2c": 145.4, "avg": 85.4}
+    },
+    "table_4_and_12_llava_1_5_7b": {
+      "FT":   {"params_pct": 100.0, "vqav2": 78.5, "gqa": 61.9, "vizwiz": 50.0, "sqa": 66.8, "vqat": 58.2, "pope": 85.9, "mmbench": 64.3, "avg": 66.5},
+      "LoRA": {"params_pct": 4.61,  "vqav2": 79.1, "gqa": 62.9, "vizwiz": 47.8, "sqa": 68.4, "vqat": 58.2, "pope": 86.4, "mmbench": 66.1, "avg": 66.9},
+      "DoRA": {"params_pct": 4.63,  "vqav2": 78.6, "gqa": 62.9, "vizwiz": 52.2, "sqa": 69.9, "vqat": 57.0, "pope": 87.2, "mmbench": 66.1, "avg": 67.6}
+    },
+    "table_7_vl_bart_memory": {
+      "DoRA_no_detach": {"batch_size": 300, "vram_gb": 23.4, "params_pct": 5.96, "avg": 77.3},
+      "DoRA_detach":    {"batch_size": 300, "vram_gb": 20.5, "vram_delta_pct": -12.4, "params_pct": 5.96, "avg": 77.4}
+    }
+  }
+}

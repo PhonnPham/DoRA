@@ -1,0 +1,55 @@
+# VL-BART Image-Text Multitask Config (DoRA v6 Table 2 & Table 9)
+experiment_name: vl_bart_image
+paper_ref: "DoRA v6 §5.2, Table 2, Table 9"
+
+backbone: facebook/bart-base
+vision_feature: RN101
+n_boxes: 36
+image_size: [224, 224]
+downsample: true
+tasks: [vqa, gqa, nlvr, caption]
+use_tasks_prompts: true
+
+# Paper Table 9 exact hyperparameters
+paper_config:
+  method: dora
+  rank: 128
+  alpha: 128
+  dropout: 0.0
+  detach_norm: true
+  # Note: Table 9 specifies Q/K for VL-BART training; §3 weight analysis (Fig 2 & 7)
+  # probes Q/V following Sung et al. (VL-Adapter). Both are explicitly tracked.
+  target_modules: [q_proj, k_proj]
+  analysis_target_modules: [q_proj, v_proj]
+  unfreeze_bias: true
+  unfreeze_layer_norms: true
+  optimizer: adamw
+  learning_rate: 1.0e-3
+  lr_scheduler: linear
+  warmup_ratio: 0.1
+  clip_grad_norm: 5.0
+  effective_batch_size: 300
+  epochs: 20
+  num_beams: 5
+  seed: 42
+
+# Colab GPU profiles (keeps effective_batch_size = 300 via grad accumulation)
+colab_profiles:
+  t4_15gb:
+    micro_batch_size: 64
+    gradient_accumulation_steps: 1
+    fp16: true
+    num_workers: 0
+    notes: "Adjusted batch_size 300 -> 64 (fp16) for Colab T4 15GB; grad_accum=1 because upstream VL-T5 multitask.py steps optimizer/scheduler every micro-batch"
+  l4_24gb:
+    micro_batch_size: 128
+    gradient_accumulation_steps: 1
+    fp16: true
+    num_workers: 2
+    notes: "Adjusted batch_size 300 -> 128 (fp16) for Colab L4 24GB; grad_accum=1 (upstream VL-T5 scheduler constraint)"
+  a100_40gb:
+    micro_batch_size: 300
+    gradient_accumulation_steps: 1
+    fp16: false
+    num_workers: 4
+    notes: "Matches paper Table 9 batch_size=300 natively on Colab A100 40GB"

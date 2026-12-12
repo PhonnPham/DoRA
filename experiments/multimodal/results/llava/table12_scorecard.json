@@ -1,0 +1,152 @@
+{
+  "runs": {
+    "DoRA::llava-1.5-7b-dora-4bit-100n": {
+      "method": "DoRA",
+      "checkpoint": "llava-1.5-7b-dora-4bit-100n",
+      "provenance": "adjusted",
+      "updated_utc": "2026-12-11T08:58:05.158891+00:00",
+      "benchmarks": {
+        "vqav2": {
+          "display_name": "VQAv2",
+          "eval_mode": "online_server",
+          "server_url": "https://eval.ai/web/challenges/challenge-page/830/my-submission",
+          "status": "scored",
+          "score": 76.67,
+          "submission_file": null,
+          "notes": "HF streaming eval n=100 (VQA Acc (val)), 4bit=True, ft_steps=60"
+        },
+        "gqa": {
+          "display_name": "GQA",
+          "eval_mode": "local",
+          "server_url": null,
+          "status": "scored",
+          "score": 47.0,
+          "submission_file": null,
+          "notes": "HF streaming eval n=100 (Accuracy (testdev)), 4bit=True, ft_steps=60"
+        },
+        "vizwiz": {
+          "display_name": "VizWiz",
+          "eval_mode": "online_server",
+          "server_url": "https://eval.ai/web/challenges/challenge-page/1911/my-submission",
+          "status": "scored",
+          "score": 69.67,
+          "submission_file": null,
+          "notes": "HF streaming eval n=100 (VQA Acc (val)), 4bit=True, ft_steps=60"
+        },
+        "sqa": {
+          "display_name": "ScienceQA",
+          "eval_mode": "local",
+          "server_url": null,
+          "status": "scored",
+          "score": 59.0,
+          "submission_file": null,
+          "notes": "HF streaming eval n=100 (Accuracy), 4bit=True, ft_steps=60"
+        },
+        "vqat": {
+          "display_name": "TextVQA",
+          "eval_mode": "local",
+          "server_url": null,
+          "status": "scored",
+          "score": 40.0,
+          "submission_file": null,
+          "notes": "HF streaming eval n=100 (VQA Acc), 4bit=True, ft_steps=60"
+        },
+        "pope": {
+          "display_name": "POPE",
+          "eval_mode": "local",
+          "server_url": null,
+          "status": "scored",
+          "score": 81.25,
+          "submission_file": null,
+          "notes": "HF streaming eval n=100 (F1), 4bit=True, ft_steps=60"
+        },
+        "mmbench": {
+          "display_name": "MMBench",
+          "eval_mode": "online_server",
+          "server_url": "https://opencompass.org.cn/leaderboard-multimodal",
+          "status": "scored",
+          "score": 60.0,
+          "submission_file": null,
+          "notes": "HF streaming eval n=100 (Accuracy (dev)), 4bit=True, ft_steps=60"
+        }
+      },
+      "avg": 61.94,
+      "scored_count": 7,
+      "partial_avg": 61.94
+    },
+    "LoRA::llava-1.5-7b-lora-4bit-100n": {
+      "method": "LoRA",
+      "checkpoint": "llava-1.5-7b-lora-4bit-100n",
+      "provenance": "adjusted",
+      "updated_utc": "2026-12-11T10:17:27.825345+00:00",
+      "benchmarks": {
+        "vqav2": {
+          "display_name": "VQAv2",
+          "eval_mode": "online_server",
+          "server_url": "https://eval.ai/web/challenges/challenge-page/830/my-submission",
+          "status": "scored",
+          "score": 77.33,
+          "submission_file": null,
+          "notes": "HF streaming eval n=100 (VQA Acc (val)), 4bit=True, ft_steps=60"
+        },
+        "gqa": {
+          "display_name": "GQA",
+          "eval_mode": "local",
+          "server_url": null,
+          "status": "scored",
+          "score": 49.0,
+          "submission_file": null,
+          "notes": "HF streaming eval n=100 (Accuracy (testdev)), 4bit=True, ft_steps=60"
+        },
+        "vizwiz": {
+          "display_name": "VizWiz",
+          "eval_mode": "online_server",
+          "server_url": "https://eval.ai/web/challenges/challenge-page/1911/my-submission",
+          "status": "scored",
+          "score": 67.67,
+          "submission_file": null,
+          "notes": "HF streaming eval n=100 (VQA Acc (val)), 4bit=True, ft_steps=60"
+        },
+        "sqa": {
+          "display_name": "ScienceQA",
+          "eval_mode": "local",
+          "server_url": null,
+          "status": "scored",
+          "score": 61.0,
+          "submission_file": null,
+          "notes": "HF streaming eval n=100 (Accuracy), 4bit=True, ft_steps=60"
+        },
+        "vqat": {
+          "display_name": "TextVQA",
+          "eval_mode": "local",
+          "server_url": null,
+          "status": "scored",
+          "score": 42.0,
+          "submission_file": null,
+          "notes": "HF streaming eval n=100 (VQA Acc), 4bit=True, ft_steps=60"
+        },
+        "pope": {
+          "display_name": "POPE",
+          "eval_mode": "local",
+          "server_url": null,
+          "status": "scored",
+          "score": 80.41,
+          "submission_file": null,
+          "notes": "HF streaming eval n=100 (F1), 4bit=True, ft_steps=60"
+        },
+        "mmbench": {
+          "display_name": "MMBench",
+          "eval_mode": "online_server",
+          "server_url": "https://opencompass.org.cn/leaderboard-multimodal",
+          "status": "scored",
+          "score": 63.0,
+          "submission_file": null,
+          "notes": "HF streaming eval n=100 (Accuracy (dev)), 4bit=True, ft_steps=60"
+        }
+      },
+      "avg": 62.92,
+      "scored_count": 7,
+      "partial_avg": 62.92
+    }
+  }
+}
