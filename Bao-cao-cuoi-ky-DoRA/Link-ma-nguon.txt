@@ -1,0 +1,4 @@
+DoRA – Weight-Decomposed Low-Rank Adaptation
+Học phần Hệ thống thông minh · Lớp 22Nh10
+Kho mã nguồn: https://github.com/PhonnPham/DoRA
+Mốc kết quả dùng trong báo cáo: https://github.com/PhonnPham/DoRA/tree/0adc3da
