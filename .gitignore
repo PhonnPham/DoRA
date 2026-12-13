@@ -23,11 +23,13 @@ HF_TOKEN
 /runs/
 /checkpoints/
 docs/
+/demo-dora/
 
 # Local report drafts
 /Bao-cao-DoRA*.docx
 /Bao-cao-DoRA*.pdf
 /~$o-cao-DoRA*.docx
+/Bao-cao-cuoi-ky-DoRA/~$*
 /danh-gia-ket-qua-nhanh-02-03.html
 
 # Reproduction guides live on their experiment branches.
