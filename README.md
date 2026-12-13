@@ -48,9 +48,9 @@ Trong thử nghiệm bộ nhớ trên BART-base, dừng gradient qua phép tính
 
 ### Thực nghiệm mở rộng
 
-- **Orca-Math.** Trên Qwen2.5-3B ở hạng 8, QDoRA đạt **62,4%** và QLoRA đạt **62,8%** exact match trên 500 bài toán. Bài báo báo cáo QDoRA đạt 31% với LLaMA2 và 56% với LLaMA3, trong cấu hình dùng mô hình nền và số mẫu huấn luyện khác. [Notebook Orca-Math](experiments/extensions/QDoRA_OrcaMath_Colab.ipynb)
-- **MT-Bench.** DVoRA đạt **6,63 điểm** trên 62 câu chấm hợp lệ sau khi tinh chỉnh trên 10.000 mẫu cleaned Alpaca. DVoRA học **0,0752%** số tham số trong cấu hình của nhóm. [Báo cáo tổng hợp thực nghiệm mở rộng](experiments/extensions/Visualize_Report_Colab.ipynb)
-- **SDXL.** Hai bộ ảnh 3D Icon và LEGO cho phép đối chiếu định tính hình dáng, bố cục và phong cách từ các cặp LoRA–DoRA cùng prompt và bốn seed. [Ảnh đối chiếu trong báo cáo chính thức](Bao-cao-cuoi-ky-DoRA/Bao-cao-DoRA-Chinh-thuc.pdf)
+- **Orca-Math.** Trên Qwen2.5-3B ở hạng 8, QDoRA đạt **62,4%** và QLoRA đạt **62,8%** exact match trên 500 bài toán. Bài báo báo cáo QDoRA đạt 31% với LLaMA2 và 56% với LLaMA3, trong cấu hình dùng mô hình nền và số mẫu huấn luyện khác. [Dataset Orca-Math](https://huggingface.co/datasets/microsoft/orca-math-word-problems-200k) · [Notebook Orca-Math](experiments/extensions/QDoRA_OrcaMath_Colab.ipynb)
+- **MT-Bench.** DVoRA đạt **6,63 điểm** trên 62 câu chấm hợp lệ sau khi tinh chỉnh trên 10.000 mẫu cleaned Alpaca. DVoRA học **0,0752%** số tham số trong cấu hình của nhóm. [Dataset Cleaned Alpaca](https://huggingface.co/datasets/yahma/alpaca-cleaned) · [Dataset MT-Bench](https://huggingface.co/datasets/HuggingFaceH4/mt_bench_prompts) · [Báo cáo tổng hợp thực nghiệm mở rộng](experiments/extensions/Visualize_Report_Colab.ipynb)
+- **SDXL.** Hai bộ ảnh 3D Icon và LEGO cho phép đối chiếu định tính hình dáng, bố cục và phong cách từ các cặp LoRA–DoRA cùng prompt và bốn seed. [Dataset 3D Icon](https://huggingface.co/datasets/linoyts/3d_icon) · [Dataset LEGO](https://huggingface.co/datasets/merve/lego_sets_latest) · [Ảnh đối chiếu trong báo cáo chính thức](Bao-cao-cuoi-ky-DoRA/Bao-cao-DoRA-Chinh-thuc.pdf)
 
 ## Thảo luận
 
