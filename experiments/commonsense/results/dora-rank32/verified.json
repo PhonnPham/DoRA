@@ -1,5 +1,68 @@
 [
   {
+    "model": "llama2-7b",
+    "rank": 32,
+    "precision": "fp16",
+    "batch_size": 4,
+    "source_commit": "6347a1f250e226985ee390f814fa4d4903b77734",
+    "dataset_revision": "816657208af4db747803f87ba40a4c71383fed7a",
+    "adapter_sha256": "4dc231bf296bea36fe700d50bd6ee259eba3d3595a0255beb1ffc97bdcdf0d6a",
+    "kaggle_kernel": "vnphnphm/dora-study-reproduction-llama2-7b-r32-rep-dbb49f97",
+    "tasks": [
+      {
+        "model": "llama2-7b",
+        "task": "boolq",
+        "count": 3270,
+        "correct": 2345,
+        "invalid": 1,
+        "accuracy_pct": 71.7125382262997,
+        "paper_accuracy_pct": 71.8,
+        "delta_pp": -0.08746177370029784,
+        "seconds": 2678.9333563519995,
+        "prediction_file_sha256": "b49def687e92b5d90ae694bc335072b0d3889be206537da034eeef11ac720d98"
+      },
+      {
+        "model": "llama2-7b",
+        "task": "piqa",
+        "count": 1838,
+        "correct": 1542,
+        "invalid": 1,
+        "accuracy_pct": 83.89553862894451,
+        "paper_accuracy_pct": 83.7,
+        "delta_pp": 0.19553862894450447,
+        "seconds": 2105.9883134250013,
+        "prediction_file_sha256": "7b7717ec276de0ecf8c132d2a520c0bb833cd47318d0ea96623643ff93d426fa"
+      },
+      {
+        "model": "llama2-7b",
+        "task": "arc_c",
+        "count": 1172,
+        "correct": 800,
+        "invalid": 0,
+        "accuracy_pct": 68.25938566552901,
+        "paper_accuracy_pct": 68.2,
+        "delta_pp": 0.059385665529006815,
+        "seconds": 822.9492485080027,
+        "prediction_file_sha256": "1feeef05e5640b483a58696882571926f8fd67d7def40dbb0a9fad8f00f8b898"
+      },
+      {
+        "model": "llama2-7b",
+        "task": "hellaswag",
+        "count": 10042,
+        "correct": 8947,
+        "invalid": 35,
+        "accuracy_pct": 89.09579764987055,
+        "paper_accuracy_pct": 89.1,
+        "delta_pp": -0.004202350129446586,
+        "seconds": 13832.71615150201,
+        "prediction_file_sha256": "fb47a546d7eaa664b15f666c3c4ea2e9c70c2a22b27c54f0217b5f9d78ea1d26"
+      }
+    ],
+    "avg4": 78.24081504266094,
+    "paper_avg4": 78.2,
+    "delta_avg4_pp": 0.04081504266093816
+  },
+  {
     "model": "llama3-8b",
     "rank": 32,
     "precision": "fp16",

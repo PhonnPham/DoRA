@@ -24,6 +24,12 @@ HF_TOKEN
 /checkpoints/
 docs/
 
+# Local report drafts
+/Bao-cao-DoRA*.docx
+/Bao-cao-DoRA*.pdf
+/~$o-cao-DoRA*.docx
+/danh-gia-ket-qua-nhanh-02-03.html
+
 # Reproduction guides live on their experiment branches.
 /workflows/01-commonsense.md
 /workflows/02-multimodal.md
